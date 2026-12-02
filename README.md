@@ -6,7 +6,9 @@ Meet Lady Ruby: our black dog Ruby, painted as an 1840s dowager. She hangs on th
 
 <p align="center"><img src="docs/talking.gif" width="300" alt="Lady Ruby talking"></p>
 
-<p align="center"><a href="docs/lady-ruby-talking.mp4">Watch her talk with sound (26 seconds)</a></p>
+With sound (26 seconds):
+
+https://github.com/user-attachments/assets/3173a940-23fe-437d-8123-3d0a6dc99c91
 
 ### Expressions and glances
 
