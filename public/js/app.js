@@ -180,11 +180,28 @@ $("dots").addEventListener("click", () => {
   if (S.muted) S.voice?.stop("muted"); flash(S.muted ? "Not listening. Tap the dots to turn her ears back on." : "Listening again.");
 });
 
+// The installed characters are listed in characters/index.json (the client cannot list folders).
+// If that fetch fails, the dropdown just holds whoever is in the frame now.
+let characterList = null;
+function fillCharacterList() {
+  const sel = $("set-character");
+  const put = (list) => {
+    if (!list.some((c) => c.id === config.character)) list = [{ id: config.character, name: config.character }, ...list];
+    sel.innerHTML = list.map((c) => `<option value="${c.id}"></option>`).join("");
+    [...sel.options].forEach((op, i) => (op.textContent = list[i].name));
+    sel.value = config.character;
+  };
+  if (characterList) return put(characterList);
+  fetch("characters/index.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((list) => { characterList = list; put(list); })
+    .catch(() => put([]));
+}
+
 function openSettings() {
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
   $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam;
-  $("set-persona").value = config.persona; $("set-brain").value = config.brain; $("set-character").value = config.character;
+  $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
     ["alloy", "male"], ["ash", "male"], ["cedar", "male"], ["echo", "male"], ["verse", "male"]];
