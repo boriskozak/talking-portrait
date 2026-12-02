@@ -6,3 +6,4 @@ data/
 .wrangler/
 public/test.html
 *.log
+frame/previews/_asm/

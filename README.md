@@ -68,7 +68,7 @@ Then type the folder name into settings under "Who is in the frame", save, and m
 | Galaxy Tab A8 10.5 (SM-X200), used | about $100 | 1920 x 1200 screen, 5 MP front camera, Google Play, can cap charging at 85% |
 | Bluetooth speakerphone (EMEET M0 Plus class) | about $60 to $70 | For hearing you across the room. Skip it at first and see how the tablet's own mic does. |
 | Fully Kiosk Browser Plus license | price not checked | Lets a web page keep the camera and mic and stay on screen forever |
-| Shadow box picture frame | | Holds the tablet behind the mat |
+| Frame: 11x14 shadow box, or print one | about $36, or filament | See The frame below |
 | Right-angle USB-C cable | price not checked | Keeps the plug flat behind the frame |
 | Clip-on wide-angle phone lens | about $7 | Lets her see the whole room |
 
@@ -129,12 +129,20 @@ Mini voice model: $10 per million audio tokens in, $20 out. That works out to ro
 
 ## The frame
 
-A store-bought shadow box picture frame. The tablet sits behind the mat, with the power cable out the back. A small clip-on wide-angle lens over the front camera helps her see the whole room.
+Two ways to do it:
+
+- **Store-bought:** an 11x14 shadow box with a mat. Leave the glass out (she needs touch, and glass muffles her voice and mic), cut a small hole in the mat over the front camera, and drill a notch in the back for a right-angle USB-C cable. The charger stays at the outlet.
+- **Print it yourself (optional):** a gilded-style moulded frame made for the Tab A8, in [`frame/`](frame/README.md). Seven parts, all fit a 256 x 256 mm bed and print without supports. It has a camera hole, speaker channels, a cable pocket for a right-angle USB-C plug, keyholes for the wall and optional legs for a shelf. Print it in silk gold PLA.
+
+<p align="center"><img src="frame/previews/front_three_quarter.jpg" width="360" alt="Printed frame, front"> <img src="frame/previews/exploded.jpg" width="420" alt="Printed frame, exploded"></p>
+
+The printed frame has not been test-printed yet. Check the "measure before printing" list in [`frame/README.md`](frame/README.md) against your tablet first, especially where the buttons are.
 
 ## Not tested yet
 
 - On the real Tab A8 in Fully Kiosk, including whether Bluetooth mic audio reaches the page.
 - Face recognition and tracking on real faces across a real room. So far it has only run against a fake camera.
+- The printed frame. It has been modelled and checked, not printed.
 
 ## Deploys
 
