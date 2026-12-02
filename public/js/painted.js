@@ -166,7 +166,7 @@ void main(){
             float band = across * (1.0 - smoothstep(head.w, head.w + mouth.w*3.0, s0.y)) * smoothstep(mouth.y - mouth.w*2.0, mouth.y - mouth.w*0.5, s0.y);
             q.x = mouth.x + (s0.x - mouth.x) * (1.0 + slotNarrow[i]*band);
             q.y += slotJaw[i]*under*fade*across;
-            keepUpper = mix(1.0 - shut, 1.0, under);                        // small openings keep her own closed upper lip
+            keepUpper = mix(1.0 - smoothstep(0.1, 0.45, shut), 1.0, under);  // partly closed: her own closed upper lip comes back quickly, so the open painting never shows as a half-transparent smudge
           }
           vec2 fq = (q - faceBox.xy) / faceBox.zw;
           vec4 t = texture2D(atlas, (slotCell[i] + clamp(fq, 0.002, 0.998)) / atlasGrid);
