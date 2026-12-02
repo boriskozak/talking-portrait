@@ -1,0 +1,70 @@
+{
+ "box": [
+  254,
+  524,
+  702,
+  638
+ ],
+ "grid": [
+  4,
+  4
+ ],
+ "cells": {
+  "blink": [
+   0,
+   0
+  ],
+  "mouth-slight": [
+   1,
+   0
+  ],
+  "mouth-mid": [
+   2,
+   0
+  ],
+  "mouth-wide": [
+   3,
+   0
+  ],
+  "mouth-round": [
+   0,
+   1
+  ],
+  "mouth-ee": [
+   1,
+   1
+  ],
+  "look-left": [
+   2,
+   1
+  ],
+  "look-right": [
+   3,
+   1
+  ],
+  "look-up": [
+   0,
+   2
+  ],
+  "amused": [
+   1,
+   2
+  ],
+  "surprised": [
+   2,
+   2
+  ],
+  "skeptical": [
+   3,
+   2
+  ],
+  "stern": [
+   0,
+   3
+  ],
+  "sleepy": [
+   1,
+   3
+  ]
+ }
+}
