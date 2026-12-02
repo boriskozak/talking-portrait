@@ -92,21 +92,51 @@ SCOTIA_R = 4.0           # big half-round groove
 ROLL_R = 5.0             # rounded outer edge
 ARC_SEG = 16             # polyline segments per arc
 
-# ---- Joints, mounting, hardware ---------------------------------------------
-PIN_D = 3.9              # printed pin diameter
-PIN_HOLE_D = 4.3
-PIN_LEN = 16.0
-PIN_HOLE_DEPTH = 8.5     # per side
-BOWTIE_L = 24.0
-BOWTIE_END_W = 9.0
-BOWTIE_WAIST_W = 5.0
-BOWTIE_DEPTH = 8.0
-BOWTIE_CLR = 0.12        # per side
+# ---- Snap-together joints (no screws, no loose pins or keys) -----------------
+SEAM_Y = -20.0           # the two frame halves meet here (kept clear of the camera at y = 0)
 
-SCREW_PILOT_D = 2.5      # M3 self-tapping pilot in PLA
-SCREW_PILOT_DEPTH = 10.0
-SCREW_CLEAR_D = 3.4
-CSK_D = 6.6              # 90 deg countersink for M3 flat head
+# Sliding dovetail, integral: male tenon on the BOTTOM half, female socket in the TOP
+# half. It runs along Z (front to back, upright on the bed). The socket is open at the
+# back and blind at the front, so the bottom half slides in from behind and the
+# socket floor stops it with the two front faces flush.
+DT_U = 12.0              # tenon centre, mm outward from the pocket wall
+DT_ROOT_W = 10.0         # tenon width at the seam
+DT_TIP_W = 14.0          # tenon width at its tip (the flare is what locks the halves)
+DT_LEN = 7.0             # how far the tenon reaches into the top half
+DT_Z0 = 7.0              # front end of the tenon at the seam; it rises at 45 deg toward the tip
+DT_CLR = 0.15            # MEASURE (test print): clearance per side, flanks, tip and floor
+
+# Seam latch: a flexible plate on the bottom half's seam face with a bump that clicks
+# into a recess in the top half when the halves are fully seated. It is part of the
+# silk frame and it prints upright (bending across the layers), so it is kept
+# generous: about 1 % strain at full deflection.
+LATCH_U0 = 1.05          # inner edge of the latch plate, mm outward from the pocket wall
+LATCH_W = 4.6            # plate width (along X)
+LATCH_T = 1.3            # plate thickness (flex direction, Y)
+LATCH_SLOT = 1.1         # free gap behind and beside the plate
+LATCH_Z_ROOT = 2.5       # plate is anchored here and free toward the back
+LATCH_Z_TIP = 21.0
+LATCH_BUMP = 0.7         # bump height = deflection when sliding together
+LATCH_BUMP_Z0 = 12.5     # bump spans these depths (45 deg lead-in on the front side)
+LATCH_BUMP_Z1 = 16.5     # flat catch face on the back side
+LATCH_CLR = 0.15         # MEASURE (test print): recess clearance around the bump
+
+# Back panel snap hooks: cantilever arms on the inner face of each panel drop into
+# slots in the frame ledge; a barb on each arm catches under an undercut. Arms are on
+# the panels, so print the panels in plain PLA or PETG. Arms print upright (bending
+# across the layers), so strain is kept near 1 % (see hook_strain()).
+HOOK_U = 3.5             # arm inner face, mm outward from the pocket wall
+HOOK_T = 1.2             # arm thickness (flex direction)
+HOOK_B = 8.0             # arm width (along the panel edge)
+HOOK_L = 12.0            # arm length below the panel's inner face
+HOOK_BARB = 0.7          # MEASURE (test print): hook overhang (barb height)
+HOOK_FLAT = 0.6          # straight part of the barb
+HOOK_RAMP_DEG = 30.0     # lead-in ramp, measured from the arm axis
+HOOK_RETAIN_DEG = 35.0   # retaining face, measured from the panel plane (0 = permanent lock)
+HOOK_CLR = 0.15          # MEASURE (test print): hook clearance in its slot and window
+PRY_DEPTH = 1.5          # pry slots reach this far below the panel's inner face
+PRY_W = 12.0
+PRY_POS = (("upper", 85.0), ("lower", -75.0))   # y positions, on the side away from the keys
 
 KEYHOLE_Y = 25.0         # centre of the keyhole entry hole (above the centre of mass)
 KEYHOLE_ENTRY_D = 8.5    # screw head goes in here
@@ -154,7 +184,6 @@ OX = WX + FACE_W                            # outer half width
 OY = WY + FACE_W                            # outer half height
 REB_R = POCKET_R + REBATE_W                 # sight edge to outer edge of rebate
 RING_C = (REB_R + FACE_W) / 2               # centre of the full-depth ring zone (r)
-LEDGE_C = POCKET_R + REBATE_W / 2           # screw line on the ledge (r)
 SIDE_X = -CAM_SIDE                          # x sign of the camera / key side (front-right = -X)
 CAM_X = SIDE_X * (TAB_W / 2 - CAM_INSET)
 
@@ -356,9 +385,15 @@ def build_frame():
         xa, xb = -xb, -xa
     cuts.append(box(xa, xb, BTN_Y0, BTN_Y1, TAB_FRONT_Z - 0.5, DEPTH + 1))
 
-    # --- pilot holes for the back panel screws (on the ledge) ---
-    for (x, y) in screw_positions():
-        cuts.append(cyl_z(x, y, PANEL_IN_Z - SCREW_PILOT_DEPTH, PANEL_IN_Z + 0.1, SCREW_PILOT_D))
+    # --- snap hook slots + undercut windows in the ledge, and pry slots ---
+    for h in hook_list():
+        cuts += hook_frame_cuts(*h[:2])
+    for panel, y in PRY_POS:
+        sx = -SIDE_X
+        xa, xb = PX + REBATE_W - 2.0, PX + REBATE_W + 4.0
+        if sx < 0:
+            xa, xb = -xb, -xa
+        cuts.append(box(xa, xb, y - PRY_W / 2, y + PRY_W / 2, PANEL_IN_Z - PRY_DEPTH, DEPTH + 1))
 
     # --- keyholes in the side bars ---
     for sx in (-1, 1):
@@ -368,37 +403,14 @@ def build_frame():
     for sx in (-1, 1):
         cuts.append(leg_socket(sx * (WX + RING_C)))
 
-    # --- seam joints at y = 0: pins + bow-tie key pockets ---
+    # --- seam: latch slots (bottom half side), latch recess + dovetail socket (top side) ---
     for sx in (-1, 1):
-        for r in (RING_C, POCKET_R + 2.7):
-            if USE_LENS_CLEARANCE and sx == SIDE_X and r < RING_C:
-                continue
-            cuts.append(cyl_y(sx * (WX + r), -PIN_HOLE_DEPTH, PIN_HOLE_DEPTH, 10.0, PIN_HOLE_D))
-        cuts.append(bowtie_solid(sx * (WX + RING_C), 0.0, DEPTH - BOWTIE_DEPTH, DEPTH + 1, 0.0))
+        cuts.append(latch_slot(sx))
+        cuts.append(latch_recess(sx))
+        cuts.append(socket_cutter(sx))
 
     frame = cut_all(frame, cuts)
     return frame
-
-
-def screw_positions():
-    """Screw centres on the ledge. Kept clear of galleries, notch, pins, keyholes."""
-    lx = WX + LEDGE_C
-    ly = WY + LEDGE_C
-    pos = [(-75, ly), (75, ly), (-75, -ly), (75, -ly)]
-    for y in (-100, -40, 20, 52, 100):
-        for sx in (-1, 1):
-            if sx == SIDE_X and BTN_Y0 - 5 < y < BTN_Y1 + 5:
-                continue
-            if abs(y - PANEL_SPLIT_Y) < 8:
-                continue
-            pos.append((sx * lx, y))
-    # extra screws just past each end of the key notch, so no long edge is left loose
-    for y in (BTN_Y0 - 7, BTN_Y1 + 7):
-        if -PY + 3 < y < PY + 3 and abs(y - PANEL_SPLIT_Y) > 8 and abs(y) > 12 \
-                and not (KEYHOLE_Y - 8 < y < KEYHOLE_Y + KEYHOLE_SLOT_L + 8) \
-                and all(abs(y - py) > 12 for px, py in pos if px == SIDE_X * lx):
-            pos.append((SIDE_X * lx, y))
-    return pos
 
 
 def keyhole_cut(x, y):
@@ -419,16 +431,154 @@ def keyhole_cut(x, y):
     return c
 
 
-def bowtie_pts(cx, cy, shrink):
-    L = BOWTIE_L / 2 - shrink
-    e = BOWTIE_END_W / 2 - shrink
-    w = BOWTIE_WAIST_W / 2 - shrink
-    return [(cx - e, cy - L), (cx + e, cy - L), (cx + w, cy), (cx + e, cy + L), (cx - e, cy + L),
-            (cx - w, cy)]
+# ---- seam joint: sliding dovetail + latch ------------------------------------
+def _xs(sx, u0, u1):
+    """X range for a band u0..u1 measured outward from the pocket wall on side sx."""
+    a, b = PX + u0, PX + u1
+    return (a, b) if sx > 0 else (-b, -a)
 
 
-def bowtie_solid(cx, cy, z0, z1, shrink):
-    return prism([(x, y, z0) for x, y in bowtie_pts(cx, cy, shrink)], (0, 0, z1 - z0))
+def dovetail(sx, clr, z0, z1):
+    """Dovetail solid (tenon when clr = 0, socket cutter when clr > 0) on side sx."""
+    xc = sx * (PX + DT_U)
+    r = DT_ROOT_W / 2 + clr
+    t = DT_TIP_W / 2 + clr
+    y0 = SEAM_Y - (0.6 if clr == 0 else 0.0)
+    y1 = SEAM_Y + DT_LEN + clr
+    # extend the root flanks 0.6 mm into the bottom half for a clean fuse
+    k = (t - r) / (DT_LEN + clr)
+    r0 = r - k * (SEAM_Y - y0)
+    pts = [(xc - r0, y0), (xc + r0, y0), (xc + t, y1), (xc - t, y1)]
+    return prism([(x, y, z0) for x, y in pts], (0, 0, z1 - z0))
+
+
+def dovetail_wedge(sx, offset):
+    """Everything in front of the 45 deg plane z = DT_Z0 + offset + (y - SEAM_Y). The
+    tenon's front end follows this plane so it is not a flat overhang when printed."""
+    xc = sx * (PX + DT_U)
+    hw = DT_TIP_W / 2 + 2
+    y0, y1 = SEAM_Y - 3, SEAM_Y + DT_LEN + 3
+    z0 = DT_Z0 + offset
+    sec = [(y0, -5), (y1, -5), (y1, z0 + (y1 - SEAM_Y)), (y0, z0 + (y0 - SEAM_Y))]
+    return prism([(xc - hw, y, z) for y, z in sec], (2 * hw, 0, 0))
+
+
+def socket_cutter(sx):
+    s = dovetail(sx, DT_CLR, DT_Z0 - 2, DEPTH + 1)
+    return s.cut(dovetail_wedge(sx, -DT_CLR * math.sqrt(2)))
+
+
+def tenon(sx):
+    t = dovetail(sx, 0.0, DT_Z0 - 1, DEPTH).cut(dovetail_wedge(sx, 0.0))
+    xa, xb = _xs(sx, -1, REBATE_W)            # stay out of the panel rebate
+    return t.cut(box(xa, xb, SEAM_Y - 5, SEAM_Y + DT_LEN + 5, PANEL_IN_Z, DEPTH + 1))
+
+
+def latch_slot(sx):
+    xa, xb = _xs(sx, 0.0, LATCH_U0 + LATCH_W + LATCH_SLOT)
+    return box(xa, xb, SEAM_Y - LATCH_T - LATCH_SLOT, SEAM_Y, LATCH_Z_ROOT, DEPTH + 1)
+
+
+def latch_plate(sx):
+    xa, xb = _xs(sx, LATCH_U0, LATCH_U0 + LATCH_W)
+    plate = box(xa, xb, SEAM_Y - LATCH_T, SEAM_Y, LATCH_Z_ROOT - 0.5, LATCH_Z_TIP)
+    ba, bb = _xs(sx, LATCH_U0 + 0.6, LATCH_U0 + LATCH_W - 0.6)
+    h = LATCH_BUMP
+    sec = [(SEAM_Y - 0.01, LATCH_BUMP_Z0), (SEAM_Y + 0.1, LATCH_BUMP_Z0),
+           (SEAM_Y + h, LATCH_BUMP_Z0 + h - 0.1), (SEAM_Y + h, LATCH_BUMP_Z1),
+           (SEAM_Y - 0.01, LATCH_BUMP_Z1)]
+    bump = prism([(ba, y, z) for y, z in sec], (bb - ba, 0, 0))
+    return plate.fuse(bump)
+
+
+def latch_recess(sx):
+    ba, bb = _xs(sx, LATCH_U0 + 0.6 - LATCH_CLR, LATCH_U0 + LATCH_W - 0.6 + LATCH_CLR)
+    return box(ba, bb, SEAM_Y, SEAM_Y + LATCH_BUMP + LATCH_CLR,
+               LATCH_BUMP_Z0 - LATCH_CLR, LATCH_BUMP_Z1 + LATCH_CLR)
+
+
+def latch_strain():
+    L = (LATCH_BUMP_Z0 + LATCH_BUMP_Z1) / 2 - LATCH_Z_ROOT
+    return 1.5 * LATCH_T * LATCH_BUMP / L ** 2
+
+
+# ---- back panel snap hooks ------------------------------------------------------
+def hook_list():
+    """(edge, position along edge, panel). L = -X side bar, R = +X, T = top, B = bottom."""
+    key_side = "L" if SIDE_X < 0 else "R"
+    other = "R" if key_side == "L" else "L"
+    hooks = [("T", -76.0, "upper"), ("T", 76.0, "upper"),
+             ("L", 62.0, "upper"), ("R", 62.0, "upper"), ("L", 108.0, "upper"), ("R", 108.0, "upper"),
+             ("B", -76.0, "lower"), ("B", 76.0, "lower"),
+             ("L", 26.0, "lower"), ("R", 26.0, "lower"),
+             ("L", -45.0, "lower"), ("R", -45.0, "lower"),
+             (other, -100.0, "lower")]
+    out = []
+    for e, w, p in hooks:
+        if e == key_side and BTN_Y0 - HOOK_B < w < BTN_Y1 + HOOK_B:
+            continue                      # no ledge where the key notch is
+        out.append((e, w, p))
+    return out
+
+
+def _edge_map(edge):
+    """Returns f(u, w) -> (x, y) and the unit vector along w."""
+    if edge == "R":
+        return (lambda u, w: (PX + u, w)), (0, 1, 0)
+    if edge == "L":
+        return (lambda u, w: (-PX - u, w)), (0, 1, 0)
+    if edge == "T":
+        return (lambda u, w: (w, PY + u)), (1, 0, 0)
+    return (lambda u, w: (w, -PY - u)), (1, 0, 0)
+
+
+def edge_prism(edge, uz_pts, w0, w1):
+    f, d = _edge_map(edge)
+    pts = [(*f(u, w0), z) for u, z in uz_pts]
+    L = w1 - w0
+    return prism(pts, (d[0] * L, d[1] * L, 0))
+
+
+def edge_box(edge, u0, u1, w0, w1, z0, z1):
+    return edge_prism(edge, [(u0, z0), (u1, z0), (u1, z1), (u0, z1)], w0, w1)
+
+
+def hook_geom():
+    z_tip = PANEL_IN_Z - HOOK_L
+    a = HOOK_U + HOOK_T                       # arm outer face
+    z_rt = z_tip + (HOOK_BARB - 0.1) / math.tan(math.radians(HOOK_RAMP_DEG))
+    z_ft = z_rt + HOOK_FLAT
+    z_r = z_ft + HOOK_BARB * math.tan(math.radians(HOOK_RETAIN_DEG))
+    return z_tip, a, z_rt, z_ft, z_r
+
+
+def hook_strain():
+    z_tip, a, z_rt, z_ft, z_r = hook_geom()
+    L = PANEL_IN_Z - (z_rt + z_r) / 2
+    return 1.5 * HOOK_T * HOOK_BARB / L ** 2
+
+
+def hook_solid(edge, w):
+    z_tip, a, z_rt, z_ft, z_r = hook_geom()
+    w0, w1 = w - HOOK_B / 2, w + HOOK_B / 2
+    arm = edge_box(edge, HOOK_U, a, w0, w1, z_tip, PANEL_IN_Z + 0.5)
+    barb = edge_prism(edge, [(a - 0.01, z_tip), (a + 0.1, z_tip), (a + HOOK_BARB, z_rt),
+                             (a + HOOK_BARB, z_ft), (a - 0.01, z_r)], w0, w1)
+    return arm.fuse(barb)
+
+
+def hook_frame_cuts(edge, w):
+    z_tip, a, z_rt, z_ft, z_r = hook_geom()
+    c = HOOK_CLR
+    w0, w1 = w - HOOK_B / 2 - c, w + HOOK_B / 2 + c
+    zb = z_tip - 0.6
+    slot = edge_box(edge, HOOK_U - HOOK_BARB - c, a + c, w0, w1, zb, DEPTH + 1)
+    tr = math.tan(math.radians(HOOK_RETAIN_DEG))
+    u_in, u_out = a + c - 0.01, a + HOOK_BARB + c
+    top = z_r + c
+    window = edge_prism(edge, [(u_in, zb), (u_out, zb), (u_out, top - (u_out - a) * tr),
+                               (u_in, top - (u_in - a) * tr)], w0, w1)
+    return [slot, window]
 
 
 # ---- kickstand geometry (in the YZ plane of the side bar) --------------------
@@ -509,13 +659,10 @@ def build_panel(which):
     x0, x1, y0, y1 = panel_extent(which)
     p = box(x0, x1, y0, y1, PANEL_IN_Z, DEPTH)
     cuts, adds = [], []
-    # countersunk screw holes
-    for (x, y) in screw_positions():
-        if y0 + 2 < y < y1 - 2:
-            cuts.append(cyl_z(x, y, PANEL_IN_Z - 1, DEPTH + 1, SCREW_CLEAR_D))
-            hcs = (CSK_D - SCREW_CLEAR_D) / 2
-            cuts.append(cq.Solid.makeCone(SCREW_CLEAR_D / 2, CSK_D / 2 + 0.5, hcs + 0.5,
-                                          V(x, y, DEPTH - hcs), V(0, 0, 1)))
+    # snap hooks on the inner face, near the panel edges
+    for edge, w, panel in hook_list():
+        if panel == which:
+            adds.append(hook_solid(edge, w))
     # flex tongues with a bump that presses the tablet
     tz = []
     for (tx, ty) in tongue_positions(which):
@@ -527,7 +674,7 @@ def build_panel(which):
         cuts.append(box(tx - TONGUE_W / 2 - s, tx + TONGUE_W / 2 + s, tip, tip + s, PANEL_IN_Z - 1, DEPTH + 1))
         adds.append(cyl_z(tx, tip - BUMP_D / 2 - 0.5, PANEL_IN_Z - BUMP_H, PANEL_IN_Z + 0.01, BUMP_D))
         tz.append((tx - TONGUE_W / 2 - s - 4, tx + TONGUE_W / 2 + s + 4, base - 4, tip + s + 4))
-    # vent slots, skipping tongues, screws and the panel margin
+    # vent slots, skipping tongues and the panel margin
     vx0, vx1 = -PX + 6, PX - 6                    # only where the tablet is behind the panel
     vy0, vy1 = max(y0 + 5, -PY + 8), min(y1 - 5, PY - 8)
     ncol = int((vx1 - vx0 - VENT_W) // 9.0) + 1
@@ -554,15 +701,34 @@ def build_panel(which):
 # =============================================================================
 # SMALL PARTS
 # =============================================================================
-def build_bowtie():
-    return bowtie_solid(0, 0, 0, BOWTIE_DEPTH - 0.2, BOWTIE_CLR)
+def build_halves():
+    frame = build_frame()
+    big = 1000
+    f_top = frame.intersect(box(-big, big, SEAM_Y, big, -big, big))
+    f_bot = frame.intersect(box(-big, big, -big, SEAM_Y, -big, big))
+    adds = []
+    for sx in (-1, 1):
+        adds += [tenon(sx), latch_plate(sx)]
+    f_bot = f_bot.fuse(*adds).clean()
+    return f_top, f_bot
 
 
-def build_pin():
-    c = 0.5
-    pts = [(0, 0), (PIN_D / 2 - c, 0), (PIN_D / 2, c), (PIN_D / 2, PIN_LEN - c), (PIN_D / 2 - c, PIN_LEN),
-           (0, PIN_LEN)]
-    return cq.Workplane("XZ").polyline(pts).close().revolve(360, (0, 0, 0), (0, 1, 0)).val()
+def build_snap_test(f_top, f_bot, p_lo):
+    """Coupons cut from the real parts on the +X side: dovetail pair, seam latch, and
+    one panel hook with its slot and undercut window (the -45 mm hook)."""
+    hy = -45.0
+    xa = PX - 1.5
+    a = f_bot.intersect(box(xa, OX + 1, hy - 7, SEAM_Y + DT_LEN + 1, -1, DEPTH + 1))
+    b = f_top.intersect(box(xa, OX + 1, SEAM_Y, SEAM_Y + 14, -1, DEPTH + 1))
+    c = p_lo.intersect(box(PX - 4, PX + REBATE_W + 1, hy - 9, hy + 9, 0, DEPTH + 1))
+    c = c.rotate(V(0, 0, 0), V(1, 0, 0), 180)
+    out = []
+    xoff = 0.0
+    for s in (a, b, c):
+        bb = s.BoundingBox()
+        out.append(s.translate(V(xoff - bb.xmin, -bb.ymin, -bb.zmin)))
+        xoff += bb.xlen + 8
+    return cq.Compound.makeCompound(out)
 
 
 # =============================================================================
@@ -608,18 +774,16 @@ def main():
 
     print(f"window {2*WX:.1f} x {2*WY:.1f}, pocket {2*PX:.1f} x {2*PY:.1f}, "
           f"outer {2*OX:.1f} x {2*OY:.1f} x {DEPTH:.1f} mm")
-
-    frame = build_frame()
-    big = 1000
-    f_top = frame.intersect(box(-big, big, 0, big, -big, big))
-    f_bot = frame.intersect(box(-big, big, -big, 0, -big, big))
+    print(f"seam latch strain {100*latch_strain():.2f} %, panel hook strain {100*hook_strain():.2f} %")
+    f_top, f_bot = build_halves()
     p_up = build_panel("upper")
     p_lo = build_panel("lower")
     legs = [build_leg(sx * (WX + RING_C)) for sx in (-1, 1)]
-    bow = build_bowtie()
-    pin = build_pin()
+    test = build_snap_test(f_top, f_bot, p_lo)
 
-    # assembly-coordinate meshes for previews
+    # assembly-coordinate meshes for previews and the interference check
+    for f in os.listdir(asm):
+        os.remove(os.path.join(asm, f))
     for name, s in [("frame_top", f_top), ("frame_bottom", f_bot), ("panel_upper", p_up),
                     ("panel_lower", p_lo), ("leg_left", legs[0]), ("leg_right", legs[1])]:
         export(s, os.path.join(asm, name + ".stl"))
@@ -627,14 +791,6 @@ def main():
     export(body, os.path.join(asm, "tablet_body.stl"))
     export(screen, os.path.join(asm, "tablet_screen.stl"))
     export(cam, os.path.join(asm, "tablet_cam.stl"))
-    for i, sx in enumerate((-1, 1)):
-        x = sx * (WX + RING_C)
-        export(bowtie_solid(x, 0, DEPTH - BOWTIE_DEPTH, DEPTH - 0.2, BOWTIE_CLR),
-               os.path.join(asm, f"bowtie_{i}.stl"))
-        for j, r in enumerate((RING_C, POCKET_R + 2.7)):
-            export(pin.translate(V(sx * (WX + r), -PIN_LEN / 2, 10.0)).rotate(
-                V(sx * (WX + r), -PIN_LEN / 2, 10.0), V(sx * (WX + r) + 1, -PIN_LEN / 2, 10.0), -90),
-                os.path.join(asm, f"pin_{i}{j}.stl"))
 
     # print-orientation STLs
     parts = [
@@ -642,10 +798,12 @@ def main():
         ("frame_bottom", f_bot, None),
         ("back_panel_upper", p_up, "flip"),
         ("back_panel_lower", p_lo, "flip"),
-        ("bowtie_key", bow, None),
-        ("pin", pin, None),
         ("kickstand_leg", legs[1], "side"),
+        ("snap_test", test, None),
     ]
+    for f in os.listdir(out):
+        if f.endswith(".stl"):
+            os.remove(os.path.join(out, f))
     for name, s, how in parts:
         export(to_print(s, how), os.path.join(out, name + ".stl"), on_bed=True)
         print("wrote", name)

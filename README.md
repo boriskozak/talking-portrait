@@ -132,7 +132,7 @@ Mini voice model: $10 per million audio tokens in, $20 out. That works out to ro
 Two ways to do it:
 
 - **Store-bought:** an 11x14 shadow box with a mat. Leave the glass out (she needs touch, and glass muffles her voice and mic), cut a small hole in the mat over the front camera, and drill a notch in the back for a right-angle USB-C cable. The charger stays at the outlet.
-- **Print it yourself (optional):** a gilded-style moulded frame made for the Tab A8, in [`frame/`](frame/README.md). Seven parts, all fit a 256 x 256 mm bed and print without supports. It has a camera hole, speaker channels, a cable pocket for a right-angle USB-C plug, keyholes for the wall and optional legs for a shelf. Print it in silk gold PLA.
+- **Print it yourself (optional):** a gilded-style moulded frame made for the Tab A8, in [`frame/`](frame/README.md). Four pieces that snap together (no screws, glue or loose pins), plus optional legs and a small test print to tune the fit first. Everything fits a 256 x 256 mm bed and prints without supports. It has a camera hole, speaker channels, a cable pocket for a right-angle USB-C plug, keyholes for the wall and optional legs for a shelf. Print it in silk gold PLA.
 
 <p align="center"><img src="frame/previews/front_three_quarter.jpg" width="360" alt="Printed frame, front"> <img src="frame/previews/exploded.jpg" width="420" alt="Printed frame, exploded"></p>
 
