@@ -24,13 +24,13 @@
   ],
   "mouth": {
    "cx": 600,
-   "cy": 995,
-   "w": 160,
-   "h": 40,
+   "cy": 974,
+   "w": 198,
+   "h": 44,
    "travel": {
-    "mouth-slight": 35,
-    "mouth-mid": 80,
-    "mouth-wide": 160
+    "mouth-slight": 14,
+    "mouth-mid": 64,
+    "mouth-wide": 153
    }
   },
   "head": {
