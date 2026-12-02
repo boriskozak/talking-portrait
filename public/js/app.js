@@ -1,0 +1,354 @@
+import { config, saveConfig, resetConfig, applyCharacter } from "./config.js";
+import { PaintedPortrait, rigFromTaps } from "./painted.js";
+import { loadCharacter, saveRig, clearRig, guessRig, pickOutfit, loadOutfitImages, saveOutfit } from "./characters.js";
+import { Vision } from "./vision.js";
+import { Voice } from "./voice.js";
+import { Cascade } from "./cascade.js";
+import * as memory from "./memory.js";
+
+const $ = (id) => document.getElementById(id);
+// Load the painting before anything else. If the face hasn't been found or marked yet, she still shows,
+// with a guessed face, and settings offers "Mark the face".
+let character;
+try { character = await loadCharacter(config.character); }
+catch (e) { if (config.character !== "ottoline") { saveConfig({ character: "ottoline" }); character = await loadCharacter("ottoline"); } else throw e; }
+applyCharacter(character.meta);
+config.outfitDesc = character.outfit?.desc || "";
+const portrait = new PaintedPortrait($("painting"), character.image, character.rig || guessRig(character.image), character.extras);
+if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.json);
+if (!character.rig) setTimeout(() => flash("Her face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face."), 1500);
+const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
+const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
+
+const inQuietHours = () => {
+  const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), p = (s) => { const [h, mi] = s.split(":").map(Number); return h * 60 + mi; };
+  const a = p(config.quietStart), b = p(config.quietEnd); return a > b ? m >= a || m < b : m >= a && m < b;
+};
+const overBudget = () => memory.minutesToday() >= config.dailyMinutes;
+
+async function refreshWeather() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${config.lat}&longitude=${config.lon}&current=temperature_2m,weather_code&temperature_unit=fahrenheit`);
+    const c = (await r.json()).current, code = c.weather_code;
+    const sky = code === 0 ? "clear" : code <= 3 ? "cloudy" : code <= 48 ? "foggy" : code <= 67 ? "raining" : code <= 77 ? "snowing" : code <= 82 ? "showery" : code <= 86 ? "snowing" : "stormy";
+    S.weather = `${Math.round(c.temperature_2m)} degrees Fahrenheit and ${sky}`;
+  } catch { /* weather is a nicety */ }
+}
+
+const tools = {
+  remember_fact: ({ person, fact }) => memory.rememberFact(person, fact),
+  learn_face: ({ name }) => { S.who.add(name); return S.vision?.learn(name) ?? "the camera is off"; },
+  forget_person: ({ name }) => memory.forgetPerson(name),
+  set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
+  note_to_self: ({ note }) => memory.noteToSelf(note),
+  end_conversation: () => { setTimeout(() => endWhenQuiet(), 300); return "ok"; },
+};
+function endWhenQuiet(tries = 0) { if (S.voice.botSpeaking && tries < 40) return setTimeout(() => endWhenQuiet(tries + 1), 250); S.voice.stop("goodbye"); }
+
+async function converse(reason) {
+  if (S.busy || S.muted) return;
+  if (overBudget()) { log("daily talk limit reached"); portrait.setExpression("sleepy"); return; }
+  S.busy = true;
+  try {
+    const present = S.vision?.name || null;
+    S.lines = []; S.who = new Set(present ? [present] : []);
+    if (present) { memory.sawPerson(present); S.lastGreet[present] = Date.now(); }
+    S.lastGreet._any = Date.now();
+    portrait.setAwake(true); portrait.setExpression(reason === "tap" ? "surprised" : "warm");
+    await S.voice.start({ instructions: memory.buildInstructions({ present, reason, weather: S.weather, dark: S.vision && S.vision.light < 0.08 }) });
+    log("conversation started:", reason, present || "unknown");
+  } catch (e) { log("could not start:", e.message); flash(e.message); portrait.setAwake(false); portrait.setExpression("neutral"); }
+  S.busy = false;
+}
+
+async function eavesdrop() {
+  if (S.busy || S.muted || S.voice.open || overBudget()) return;
+  S.busy = true;
+  try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
+  catch (e) { log("could not listen:", e.message); S.lastConvoEnd = Date.now() + 30e3; }
+  S.busy = false;
+}
+
+function flash(text) { const f = $("flash"); f.textContent = text; f.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => (f.hidden = true), 6000); }
+
+async function boot() {
+  $("splash").hidden = true;
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 10 } } });
+  } catch (e) {
+    flash("Camera or microphone was blocked: " + e.message);
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
+  }
+  const mic = new MediaStream(stream.getAudioTracks());
+  const micAn = audioCtx.createAnalyser(); micAn.fftSize = 1024; audioCtx.createMediaStreamSource(mic).connect(micAn); const mbuf = new Uint8Array(512);
+
+  S.health = await fetch("api/health", { headers: { "x-device-token": config.deviceToken || "" } }).then((r) => r.json()).catch(() => ({}));
+  const brain = config.brain === "auto" ? S.health.brain || "realtime" : config.brain;
+  log("brain:", brain, "| memory model:", S.health.llm, "at", S.health.llmHost, "| backup:", S.health.backup ? "on" : "off");
+  if (await memory.restore({ onlyIfEmpty: true })) log("memory restored from backup");
+  S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
+    state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
+    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t }); if (S.voice.mode === "eavesdrop" && config.wakeNames.some((n) => t.toLowerCase().includes(n))) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
+    botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t }); },
+    error: (m) => log("error:", m),
+    closed: (why, secs) => { memory.addSeconds(secs); S.lastConvoEnd = Date.now(); $("dot-mic").className = "dot"; portrait.setAwake(false); portrait.setMouth(0); portrait.setExpression("neutral"); log("conversation ended:", why || "", Math.round(secs) + "s");
+      const lines = S.lines, who = [...S.who]; S.lines = [];
+      memory.reflect(lines, who).then((d) => d && log("diary:", d.diary)).catch((e) => log("diary failed:", e.message)); },
+  } });
+
+  if (stream.getVideoTracks().length) {
+    S.vision = new Vision($("cam"));
+    S.vision.start(new MediaStream(stream.getVideoTracks())).then(() => { $("dot-cam").className = "dot warm"; log("eyes ready"); applyDebugCam(); }).catch((e) => log("vision failed:", e.message));
+  }
+  refreshWeather(); setInterval(refreshWeather, 30 * 60e3);
+  setInterval(() => { if (!S.voice.open) memory.tidy().then((did) => did && log("memory tidied")).catch((e) => log("tidy failed:", e.message)); }, 20 * 60e3);
+
+  let last = performance.now(); S.loopRunning = true;
+  const frame = (now) => {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (S.demo) { demoStep(dt); portrait.tick(now / 1000, dt); requestAnimationFrame(frame); return; }
+    // her mouth follows her voice
+    portrait.setMouth(S.voice.open ? S.voice.level() : 0);
+    portrait.setViseme(S.voice.open && S.voice.viseme ? S.voice.viseme() : null);
+    // her eyes follow the nearest face
+    const v = S.vision;
+    if (v?.name && S.voice.mode === "talk") S.who.add(v.name);
+    if (v?.main && (S.voice.mode === "talk" || v.main.size > 0.12)) { portrait.setAwake(true); portrait.setGaze(v.main.x * 1.7, v.main.y * 0.8 - 0.1); }
+    else if (v?.motion && Date.now() - v.motion.at < 2500 && !S.voice.open) {
+      // someone moving through the room: she follows them with her eyes, but doesn't start talking
+      portrait.setAwake(true); portrait.setGaze(v.motion.x * 1.7, v.motion.y * 0.6 - 0.1);
+    }
+    else if (!S.voice.open) portrait.setAwake(false);
+    // dark room: she dozes and the screen dims
+    const dark = v ? v.light < 0.06 : false;
+    portrait.setDim(S.muted ? 0.35 : dark && !S.voice.open ? 0.8 : 0);
+    if (dark && !S.voice.open && portrait.mood !== "sleepy") portrait.setExpression("sleepy");
+    if (!dark && !S.voice.open && portrait.mood === "sleepy") portrait.setExpression("neutral");
+
+    // local loudness check, used only to decide when to open a short listening window
+    micAn.getByteTimeDomainData(mbuf); let s = 0; for (let i = 0; i < mbuf.length; i++) { const x = (mbuf[i] - 128) / 128; s += x * x; }
+    const rms = Math.sqrt(s / mbuf.length); S.micLevel = rms;
+    if (rms < S.floor * 2) S.floor = S.floor * 0.995 + rms * 0.005;
+    S.speechMs = rms > Math.max(S.floor * 3.2, 0.012) ? S.speechMs + dt * 1000 : Math.max(0, S.speechMs - dt * 500);
+
+    if (!S.voice.open && !S.busy && !S.muted) {
+      const facing = v?.main && v.main.size > 0.16;
+      S.faceSince = facing ? S.faceSince || Date.now() : 0;
+      const who = v?.name || "_any", greetedAgo = Date.now() - (S.lastGreet[who] || 0);
+      if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && greetedAgo > 20 * 60e3 && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
+      else if (config.wakeMode === "name" && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
+    }
+    // hang up when the room goes quiet
+    if (S.voice.open && !S.voice.botSpeaking) {
+      const idle = Date.now() - S.voice.lastActivity, limit = S.voice.mode === "eavesdrop" ? 9000 : v?.main ? 40000 : 20000;
+      if (idle > limit || Date.now() - S.voice.startedAt > 12 * 60e3) S.voice.stop("quiet");
+    }
+    portrait.tick(now / 1000, dt);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---- touch: tap her to wake her, press and hold anywhere (or the gear) for settings, tap the dots to mute
+let holdTimer, held = false, gearTimer;
+function showGear(ms = 4000) { $("gear").classList.add("show"); clearTimeout(gearTimer); gearTimer = setTimeout(() => $("gear").classList.remove("show"), ms); }
+$("gear").onclick = (e) => { e.stopPropagation(); openSettings(); };
+// on a laptop the gear appears whenever the mouse moves; on the tablet it appears for a few seconds after any tap
+addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showGear(2500); });
+$("painting").addEventListener("pointerdown", () => {
+  held = false; showGear();
+  holdTimer = setTimeout(() => { held = true; if ($("settings").hidden && !S.marking) openSettings(); }, 1000);
+});
+$("painting").addEventListener("pointerleave", () => clearTimeout(holdTimer));
+$("painting").addEventListener("contextmenu", (e) => { e.preventDefault(); openSettings(); });   // right-click / two-finger click on a Mac
+$("painting").addEventListener("pointerup", (e) => {
+  clearTimeout(holdTimer);
+  if (held) return;                       // that was a hold for settings, not a tap
+  if (S.demo) { stopDemo(); return; }
+  if (!$("settings").hidden || !S.voice || S.marking) return;
+  if (S.voice.mode === "eavesdrop") S.voice.stop("tap").then(() => converse("tap"));
+  else if (!S.voice.open) converse("tap");
+  else { portrait.setExpression("surprised"); S.voice.nudge("They just tapped your canvas again. React in a few words and carry on."); }
+});
+$("dots").addEventListener("click", () => {
+  S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted);
+  S.voice?.mic.getAudioTracks().forEach((t) => (t.enabled = !S.muted));
+  if (S.muted) S.voice?.stop("muted"); flash(S.muted ? "Not listening. Tap the dots to turn her ears back on." : "Listening again.");
+});
+
+function openSettings() {
+  const p = $("settings"); p.hidden = false;
+  $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
+  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam;
+  $("set-persona").value = config.persona; $("set-brain").value = config.brain; $("set-character").value = config.character;
+  // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
+  const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
+    ["alloy", "male"], ["ash", "male"], ["cedar", "male"], ["echo", "male"], ["verse", "male"]];
+  $("set-voice").innerHTML = VOICES.map(([v, d]) => `<option value="${v}">${v}: ${d}${v === (character.meta.voice || "marin") ? " (her default)" : ""}</option>`).join("");
+  $("set-voice").value = config.voice || character.meta.voice || "marin";
+  const outfits = character.meta.outfits || [];
+  $("set-outfit").innerHTML = outfits.map((o) => `<option value="${o.id}"></option>`).join("") + (outfits.length > 1 ? `<option value="daily">A different one each day</option>` : "");
+  [...$("set-outfit").options].forEach((op, i) => { if (outfits[i]) op.textContent = outfits[i].name; });
+  $("set-outfit").disabled = outfits.length < 2; $("set-outfit").value = character.outfitChoice && [...$("set-outfit").options].some((o) => o.value === character.outfitChoice) ? character.outfitChoice : character.outfit?.id || "";
+  $("rig-info").textContent = character.rig ? `Face: ${character.rigSource}.` : "Face: not marked yet, so she is guessing where her eyes are.";
+  $("usage").textContent = "";
+  const people = Object.values(memory.mem.people);
+  $("people").innerHTML = people.length ? "" : "<i>Nobody yet. Walk up and introduce yourself.</i>";
+  for (const person of people) {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<b></b><span></span><button>Forget</button>`;
+    row.children[0].textContent = person.name; row.children[1].textContent = `${person.facts.length} notes, ${(memory.mem.faces[person.name.toLowerCase()] || []).length} face samples`;
+    row.children[2].onclick = () => { memory.forgetPerson(person.name); openSettings(); };
+    $("people").appendChild(row);
+  }
+  $("usage").textContent = `Talk time today: ${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes. Diary pages: ${memory.mem.diary.length}. Thinking model: ${S.health.llm || "?"} at ${S.health.llmHost || "?"}. Backup: ${S.health.backup ? "on" : "off"}.`;
+  $("sheet").textContent = memory.mem.sheet || "Nothing yet. This fills in after her first nightly tidy.";
+  $("diary").textContent = memory.mem.diary.slice(-6).reverse().map((d) => `${new Date(d.t).toLocaleDateString()} with ${d.who.join(", ") || "someone"}: ${d.text}`).join("\n") || "No conversations yet.";
+}
+$("set-save").onclick = () => {
+  const newChar = $("set-character").value.trim() || "ottoline";
+  if (newChar !== config.character) {        // a new character brings its own name, wake names and persona
+    saveConfig({ character: newChar, characterName: undefined, wakeNames: undefined, persona: undefined }); location.reload(); return;
+  }
+  const m = character.meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const names = $("set-names").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
+    wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
+  applyCharacter(m);
+  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, brain: $("set-brain").value });
+  applyDebugCam();
+  $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
+};
+$("set-close").onclick = () => ($("settings").hidden = true);
+function applyDebugCam() { $("debugcam").hidden = !config.debugCam; if (S.vision) S.vision.debugCanvas = config.debugCam ? $("debugcam") : null; }
+
+// ---- Silent demo: loops through every glance, mood, mouth shape and outfit. No mic, camera or talking.
+// Settings > "Silent demo", or press D. Tap the painting (or press D again) to stop.
+const DEMO = [
+  ["Glancing left", 1.6, { gaze: [-1, 0] }], ["Glancing right", 1.6, { gaze: [1, 0] }], ["Rolling her eyes", 1.8, { mood: "exasperated", gaze: [0, 0] }],
+  ["Blinking", 1.4, { mood: "neutral", blink: true }],
+  ["Amused", 2, { mood: "amused" }], ["Surprised", 2, { mood: "surprised" }], ["Skeptical", 2, { mood: "skeptical" }],
+  ["Stern", 2, { mood: "stern" }], ["Sleepy", 2, { mood: "sleepy" }], ["Warm", 1.6, { mood: "warm" }],
+  ["Mouth: slightly open", 1.3, { mood: "neutral", vis: { slight: 0.8 } }], ["Mouth: ah", 1.3, { vis: { wide: 0.9 } }],
+  ["Mouth: oo", 1.3, { vis: { round: 0.85 } }], ["Mouth: ee", 1.3, { vis: { ee: 0.85 } }],
+  ["Talking", 5, { talk: true, mood: "warm" }], ["Talking and glancing", 4, { talk: true, mood: "amused", sweep: true }],
+  ["Outfits", 0, { outfits: true }],
+];
+let demoI = 0, demoT = 0, demoOutfit = 0, syll = { t: 0, v: {} };
+function startDemo() {
+  $("settings").hidden = true; $("splash").hidden = true;
+  if (!S.loopRunning) {      // demo before she was woken up: run just the painting, no camera or mic
+    S.loopRunning = true; let last = performance.now();
+    const loop = (now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (S.demo) demoStep(dt); portrait.tick(now / 1000, dt); if (!booted) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  } S.voice?.stop("demo"); S.demo = true; demoI = 0; demoT = 0; demoOutfit = 0;
+  S.demoStartOutfit = character.outfitChoice || character.outfit?.id || "";
+  portrait.setAwake(true); $("demo-label").hidden = false;
+}
+function stopDemo() {
+  S.demo = false; $("demo-label").hidden = true; portrait.setViseme(null); portrait.setMouth(0); portrait.setExpression("neutral"); portrait.setAwake(false);
+  if (S.demoStartOutfit !== undefined && character.meta.outfits?.length) { $("set-outfit").value = S.demoStartOutfit || character.meta.outfit; $("set-outfit").onchange(); }
+}
+function demoStep(dt) {
+  const [label, secs, d] = DEMO[demoI];
+  if (d.outfits) {            // walk through every outfit, 1.8 seconds each, talking a little
+    const list = character.meta.outfits || [];
+    if (!list.length) { demoI = 0; demoT = 0; return; }
+    if (demoT === 0) { $("set-outfit").value = list[demoOutfit].id; $("set-outfit").onchange(); }
+    $("demo-label").textContent = `Outfit: ${list[demoOutfit].name}  (tap to stop)`;
+    demoT += dt; talk(dt, 0.5);
+    if (demoT > 1.8) { demoT = 0; demoOutfit++; if (demoOutfit >= list.length) { demoOutfit = 0; demoI = 0; } }
+    return;
+  }
+  if (demoT === 0) {
+    $("demo-label").textContent = label + "  (tap to stop)";
+    if (d.mood) portrait.setExpression(d.mood);
+    if (d.gaze) portrait.setGaze(...d.gaze);
+    if (d.blink) { portrait.blinkT = 0; portrait.nextBlink = 99; }
+    if (!d.vis && !d.talk) { portrait.setViseme(null); portrait.setMouth(0); }
+  }
+  if (d.vis) { const v = { slight: 0, wide: 0, round: 0, ee: 0, ...d.vis }; portrait.setViseme(v); portrait.setMouth(Math.max(...Object.values(v))); }
+  if (d.talk) talk(dt, 1);
+  if (d.sweep) portrait.setGaze(Math.sin(demoT * 1.3), 0);
+  portrait.nextBlink = d.blink ? 99 : Math.min(portrait.nextBlink, 4);
+  demoT += dt;
+  if (demoT >= secs) { demoT = 0; demoI = (demoI + 1) % DEMO.length; }
+}
+// fake syllables: a new mouth shape every 90 to 200 ms, with little pauses
+function talk(dt, amount) {
+  syll.t -= dt;
+  if (syll.t <= 0) {
+    const pause = Math.random() < 0.18, r = Math.random(), big = Math.random() < 0.2;
+    const open = pause ? 0 : (big ? 0.78 + Math.random() * 0.2 : 0.2 + Math.random() * 0.45) * amount;
+    syll.v = { slight: 0, wide: 0, round: 0, ee: 0 }; syll.v[r < 0.7 ? "slight" : r < 0.85 ? "round" : "ee"] = open;
+    syll.t = pause ? 0.2 + Math.random() * 0.25 : 0.15 + Math.random() * 0.13;
+  }
+  portrait.setViseme(syll.v); portrait.setMouth(Math.max(...Object.values(syll.v)));
+}
+$("set-demo").onclick = startDemo;
+// laptop shortcuts: S opens settings, D toggles the silent demo
+addEventListener("keydown", (e) => {
+  if (e.target.matches?.("input, textarea, select")) return;
+  if (e.key === "s" || e.key === "S") openSettings();
+  if (e.key === "d" || e.key === "D") S.demo ? stopDemo() : startDemo();
+});
+
+// ---- outfits switch live, voices can be auditioned
+$("set-outfit").onchange = async () => {
+  const choice = $("set-outfit").value, outfit = pickOutfit(character.meta, choice);
+  try {
+    const { image, extras } = await loadOutfitImages(character.id, outfit);
+    Object.assign(character, { image, extras, outfit, outfitChoice: choice });
+    portrait.setImage(image, character.rig || guessRig(image), extras);
+    saveOutfit(character.id, choice); config.outfitDesc = outfit.desc || "";
+  } catch (e) { flash("Could not load that outfit: " + e.message); }
+};
+$("set-hear").onclick = async () => {
+  const btn = $("set-hear"); btn.disabled = true; btn.textContent = "...";
+  try {
+    const r = await fetch("api/preview-voice", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" },
+      body: JSON.stringify({ voice: $("set-voice").value, style: config.voiceStyle, text: `Good afternoon. I am ${config.characterName}, and I daresay you have kept me waiting.` }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
+    const a = new Audio(URL.createObjectURL(await r.blob())); await a.play(); a.onended = () => { btn.disabled = false; btn.textContent = "Hear it"; };
+  } catch (e) { flash("Couldn't play a sample: " + e.message); btn.disabled = false; btn.textContent = "Hear it"; }
+};
+
+// ---- Mark the face: six taps on the painting. Needed for animals; also fixes a bad automatic guess.
+const MARK_STEPS = ["the outer corner of the eye on the LEFT of the picture", "the inner corner of that same eye", "the inner corner of the eye on the RIGHT of the picture", "the outer corner of that eye", "the LEFT corner of the mouth", "the RIGHT corner of the mouth"];
+let marking = null;
+function startMarking() { $("settings").hidden = true; marking = []; S.marking = true; portrait.setAwake(false); showMarkStep(); }
+function showMarkStep() { $("mark").hidden = false; $("mark-text").textContent = `Tap ${MARK_STEPS[marking.length]} (${marking.length + 1} of 6)`; }
+$("mark").addEventListener("pointerup", (e) => {
+  if (!marking) return;
+  if (e.target.id === "mark-cancel") { marking = null; S.marking = false; $("mark").hidden = true; $("mark").querySelectorAll(".markdot").forEach((d) => d.remove()); return; }
+  if (e.target.closest("#mark-bar")) return;
+  marking.push(portrait.screenToImage(e.clientX, e.clientY));
+  const dot = document.createElement("div"); dot.className = "markdot"; dot.style.left = e.clientX + "px"; dot.style.top = e.clientY + "px"; $("mark").appendChild(dot);
+  if (marking.length < 6) return showMarkStep();
+  const rig = rigFromTaps(marking); marking = null; S.marking = false;
+  $("mark").hidden = true; $("mark").querySelectorAll(".markdot").forEach((d) => d.remove());
+  saveRig(character.id, rig); character.rig = rig; character.rigSource = "marked on this tablet";
+  portrait.setImage(character.image, rig, character.extras);
+  log("rig for", character.id, JSON.stringify(rig));
+  flash("Face marked. Watch her blink and talk. If it looks off, mark it again.");
+  portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("neutral"), 1200);
+});
+$("set-mark").onclick = startMarking;
+$("set-unmark").onclick = async () => { clearRig(character.id); flash("Cleared. Reloading to look for the face again."); setTimeout(() => location.reload(), 800); };
+$("set-export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([memory.exportMemory()], { type: "application/json" })); a.download = "portrait-memory.json"; a.click(); };
+$("set-wipe").onclick = () => { if (confirm("Erase every face and memory?")) { memory.wipeMemory(); openSettings(); } };
+$("set-restore").onclick = async () => { flash((await memory.restore()) ? "Memory restored from backup." : "No backup found."); openSettings(); };
+$("set-tidy").onclick = async () => { flash("Tidying..."); try { flash((await memory.tidy(true)) ? "Memory tidied." : "Nothing to tidy yet."); } catch (e) { flash("Tidy failed: " + e.message); } openSettings(); };
+$("set-reset").onclick = () => { resetConfig(); openSettings(); };
+
+// Browsers need one touch before they allow sound and the microphone. Kiosk browsers can skip this.
+let booted = false;
+$("splash").addEventListener("click", () => { if (!booted) { booted = true; boot(); } });
+if (new URLSearchParams(location.search).has("autostart")) { booted = true; boot(); }
+if (new URLSearchParams(location.search).has("demo")) startDemo();
+if (new URLSearchParams(location.search).has("settings")) openSettings();   // localhost:8787/?settings   // localhost:8787/?demo
+window.portraitDebug = { S, portrait, memory, config };

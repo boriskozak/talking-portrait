@@ -1,0 +1,8 @@
+node_modules/
+data/
+.dev.vars
+.env
+.env.*
+.wrangler/
+public/test.html
+*.log

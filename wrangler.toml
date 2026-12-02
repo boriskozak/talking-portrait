@@ -1,0 +1,17 @@
+name = "talking-portrait"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Secrets (set once):  npx wrangler secret put OPENAI_API_KEY   and   npx wrangler secret put DEVICE_TOKEN
+[vars]
+REALTIME_MODEL = "gpt-realtime-2.1-mini"
+VOICE = "marin"
+BRAIN = "realtime"            # or "pipeline" to think with LLM_MODEL (for example Muse) instead of OpenAI Realtime
+# LLM_BASE_URL = "https://api.meta.ai/v1"   # then: npx wrangler secret put LLM_API_KEY
+# LLM_MODEL = "paste the exact Muse model id from your Meta dashboard"
+# Memory backup (already created in your Cloudflare account)
+[[kv_namespaces]]
+binding = "MEMORY"
+id = "cf1d9246c8b348b5bd6fe48efce2e5d2"

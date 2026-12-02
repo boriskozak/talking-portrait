@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Portrait</title>
+<style>
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #0b0705; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; font: 16px/1.4 Georgia, serif; color: #eadfc8; }
+  #painting { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #mark { position: fixed; inset: 0; } #mark-bar { position: fixed; left: 0; right: 0; top: 0; padding: 14px 18px; background: rgba(10,6,3,.85); display: flex; gap: 12px; align-items: center; font-size: 20px; } #mark-text { flex: 1; }
+  .markdot { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #e0523f; border: 2px solid #fff; pointer-events: none; }
+  #cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  #splash { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12vh; background: rgba(8, 5, 3, .55); font-size: 22px; letter-spacing: .04em; }
+  #gear { position: fixed; right: 14px; top: 12px; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 44px; text-align: center; background: rgba(20,13,8,.75); opacity: 0; pointer-events: none; transition: opacity .4s; }
+  #gear.show { opacity: .85; pointer-events: auto; }
+  #dots { position: fixed; right: 14px; bottom: 12px; display: flex; gap: 8px; padding: 10px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #5a4a36; opacity: .55; }
+  .dot.warm { background: #c9a24a; } .dot.live { background: #e0523f; opacity: 1; }
+  #dots.muted .dot { background: #333; } #dots.muted::after { content: "muted"; font-size: 12px; opacity: .7; margin-left: 4px; }
+  #flash { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(20, 13, 8, .9); border: 1px solid #5a4a36; padding: 10px 16px; border-radius: 8px; max-width: 80vw; text-align: center; }
+  #debug { position: fixed; left: 8px; top: 8px; right: 8px; max-height: 30vh; overflow: hidden; white-space: pre-wrap; font: 12px/1.3 monospace; color: #d8c9a8; background: rgba(0, 0, 0, .5); padding: 6px; pointer-events: none; }
+  #settings { position: fixed; inset: 4vh 5vw; background: #1a120b; border: 1px solid #5a4a36; border-radius: 12px; padding: 22px; overflow: auto; user-select: text; }
+  #settings h2 { margin: 0 0 12px; font-weight: normal; } #settings h3 { margin: 20px 0 8px; font-weight: normal; color: #c9a24a; }
+  label { display: block; margin: 10px 0 4px; opacity: .8; font-size: 14px; }
+  input, select, textarea, button { font: inherit; color: inherit; background: #2a1d12; border: 1px solid #5a4a36; border-radius: 6px; padding: 8px 10px; box-sizing: border-box; }
+  input[type=text], input[type=number], select, textarea { width: 100%; } textarea { height: 120px; }
+  button { cursor: pointer; margin: 6px 6px 0 0; } .row { display: flex; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid #2a1d12; } .row span { flex: 1; opacity: .7; font-size: 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+</style>
+</head>
+<body>
+<canvas id="painting"></canvas>
+<video id="cam" muted playsinline></video>
+<audio id="voice" autoplay playsinline></audio>
+<button id="gear" title="Settings (or press S)" aria-label="Settings">&#9881;</button>
+<div id="dots" title="Tap to mute"><div id="dot-cam" class="dot"></div><div id="dot-mic" class="dot"></div></div>
+<div id="flash" hidden></div>
+<div id="demo-label" hidden style="position:fixed;left:50%;top:18px;transform:translateX(-50%);background:rgba(20,13,8,.85);border:1px solid #5a4a36;padding:8px 14px;border-radius:8px;font-size:18px"></div>
+<div id="mark" hidden><div id="mark-bar"><span id="mark-text"></span><button id="mark-cancel">Cancel</button></div></div>
+<pre id="debug" hidden></pre>
+<canvas id="debugcam" width="240" height="180" hidden style="position:fixed;left:10px;bottom:10px;border:1px solid #5a4a36;border-radius:6px;z-index:5"></canvas>
+<div id="splash">Touch the painting to wake her</div>
+<div id="settings" hidden>
+  <h2>The portrait</h2>
+  <div id="usage"></div>
+  <h3>People she knows</h3><div id="people"></div>
+  <h3>Who she has become</h3><div id="sheet" style="opacity:.85;white-space:pre-wrap"></div>
+  <h3>Her diary</h3><div id="diary" style="opacity:.85;white-space:pre-wrap;font-size:14px"></div>
+  <h3>Who is in the frame</h3>
+  <div class="two"><div><label>Character (folder name under characters/)</label><input type="text" id="set-character"></div><div><label>&nbsp;</label><span id="rig-info" style="opacity:.8;font-size:14px"></span></div></div>
+  <div class="two"><div><label>Outfit (changes right away)</label><select id="set-outfit"></select></div>
+    <div><label>Her voice</label><div style="display:flex;gap:8px"><select id="set-voice" style="flex:1"></select><button id="set-hear" style="margin:0">Hear it</button></div></div></div>
+  <div><button id="set-demo">Silent demo (loops every animation)</button></div>
+  <div><button id="set-mark">Mark the face</button><button id="set-unmark">Forget the marks</button></div>
+  <h3>Behavior</h3>
+  <div class="two">
+    <div><label>Her name</label><input type="text" id="set-name"></div>
+    <div><label>She wakes when</label><select id="set-wake"><option value="name">she sees a face, is tapped, or hears her name</option><option value="face">she sees a face or is tapped (never listens otherwise)</option></select></div>
+    <div><label>Names to listen for (comma separated)</label><input type="text" id="set-names"></div>
+    <div><label>Talk limit per day (minutes)</label><input type="number" id="set-min"></div>
+    <div><label>Latitude (for weather)</label><input type="number" step="0.01" id="set-lat"></div>
+    <div><label>Longitude</label><input type="number" step="0.01" id="set-lon"></div>
+    <div><label>Device token</label><input type="text" id="set-token"></div>
+    <div><label>Brain (applies after reload)</label><select id="set-brain"><option value="auto">whatever the server is set to</option><option value="realtime">OpenAI realtime voice (fast, can be interrupted)</option><option value="pipeline">pipeline: transcribe, think, speak (works with Muse)</option></select></div>
+    <div><label><input type="checkbox" id="set-debug"> Show what she hears and says</label></div>
+    <div><label><input type="checkbox" id="set-debugcam"> Show what she sees (camera, face box, where she looks)</label></div>
+  </div>
+  <label>Who she is</label><textarea id="set-persona"></textarea>
+  <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
