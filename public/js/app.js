@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 // with a guessed face, and settings offers "Mark the face".
 let character;
 try { character = await loadCharacter(config.character); }
-catch (e) { if (config.character !== "ottoline") { saveConfig({ character: "ottoline" }); character = await loadCharacter("ottoline"); } else throw e; }
+catch (e) { if (config.character !== "ruby") { saveConfig({ character: "ruby" }); character = await loadCharacter("ruby"); } else throw e; }
 applyCharacter(character.meta);
 config.outfitDesc = character.outfit?.desc || "";
 const portrait = new PaintedPortrait($("painting"), character.image, character.rig || guessRig(character.image), character.extras);
@@ -210,7 +210,7 @@ function openSettings() {
   $("diary").textContent = memory.mem.diary.slice(-6).reverse().map((d) => `${new Date(d.t).toLocaleDateString()} with ${d.who.join(", ") || "someone"}: ${d.text}`).join("\n") || "No conversations yet.";
 }
 $("set-save").onclick = () => {
-  const newChar = $("set-character").value.trim() || "ottoline";
+  const newChar = $("set-character").value.trim() || "ruby";
   if (newChar !== config.character) {        // a new character brings its own name, wake names and persona
     saveConfig({ character: newChar, characterName: undefined, wakeNames: undefined, persona: undefined }); location.reload(); return;
   }

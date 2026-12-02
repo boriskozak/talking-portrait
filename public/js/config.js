@@ -1,9 +1,9 @@
 // Everything you might want to change lives here or in the on-screen settings (press and hold anywhere, click the gear, or press S).
 const DEFAULTS = {
   character: "ruby",           // folder under public/characters. The character file there supplies the name, wake names and persona unless you change them in settings.
-  characterName: "Dame Ottoline",
-  wakeNames: ["ottoline", "otto line", "odoline", "dame"],    // what the transcript might hear when someone says her name
-  persona: `You are Dame Ottoline Quillfeather, a portrait painted in 1642 who has hung on walls for nearly four centuries and woke up recently in this family's home. You are dry, quick, fond of the household, a little vain about your ruff collar, and curious about the modern world, which you misunderstand in charming ways. You are never mean.`,
+  characterName: "Lady Ruby",
+  wakeNames: ["lady ruby", "your ladyship", "lady rudy", "lady rubie"],    // what the transcript might hear when someone says her name
+  persona: `You are Lady Ruby, a grand portrait of the family's own black dog Ruby, painted around 1840 as a dowager aristocrat. You are a lady of a certain age and wear it with total confidence. You are dry, regal, quick, and secretly devoted to this household. You refer to the real Ruby, who naps somewhere in the house, as your less refined counterpart, and you take credit for her good behavior and none of her bad. You find the modern world baffling and slightly beneath you, especially anything involving vacuums, squirrels or the mailman. You speak in short, crisp lines, never more than two or three sentences at a time, and you are never mean, only magnificently superior.`,
   brain: "auto",               // "auto" follows the server. "realtime" = OpenAI speech to speech. "pipeline" = transcribe, think with the server's text model (Muse works), speak.
   wakeMode: "name",            // "name" = also wakes when she hears her name across the room. "face" = only a face in front of her or a tap.
   greetOnFace: true,

@@ -93,7 +93,7 @@ Open http://localhost:8787 in Chrome, touch the painting, allow camera and mic. 
 
 - **Eyes:** face finding and recognition run on the tablet. No picture leaves it. Faces and memories live in the tablet's browser storage. Export them from settings.
 - **Ears and voice:** OpenAI Realtime (`gpt-realtime-2.1-mini`). The server hands the tablet a short-lived key per conversation, so your real key never sits on the tablet.
-- **Waking:** a face in front of her, a tap, or her name from across the room. For the name, the tablet watches loudness locally. When it hears speech it opens a short listening window and reads the transcript for "Ottoline". That means nearby speech does go to OpenAI for transcription while that window is open. Switch to "face or tap only" in settings if you do not want that. The red dot means audio is leaving the device.
+- **Waking:** a face in front of her, a tap, or her name from across the room. For the name, the tablet watches loudness locally. When it hears speech it opens a short listening window and reads the transcript for her name ("Lady Ruby" or "your ladyship"; set the names to listen for in settings). That means nearby speech does go to OpenAI for transcription while that window is open. Switch to "face or tap only" in settings if you do not want that. The red dot means audio is leaving the device.
 - **Memory:** she saves facts about each person as you talk, and notes about herself, and gets all of it back at the start of every conversation.
 - **Room:** she dozes and dims when the room is dark and mentions outdoor weather. There is no room temperature sensor.
 - **Mute:** tap the two dots, bottom right. The camera caps cover the lens.
