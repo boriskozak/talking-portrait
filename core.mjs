@@ -91,7 +91,7 @@ export async function handleApi(request, env) {
   if (url.pathname === "/api/memory") {
     if (!env.STORE) return json({ error: "no backup storage configured" }, 501);
     if (request.method === "GET") { const v = await env.STORE.get(); return v ? new Response(v, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : json({ empty: true }); }
-    if (request.method === "PUT") { const text = await request.text(); if (text.length > 4e6) return json({ error: "too large" }, 413); JSON.parse(text); await env.STORE.put(text); return json({ ok: true, bytes: text.length }); }
+    if (request.method === "PUT") { const text = await request.text(); if (text.length > 4e6) return json({ error: "too large" }, 413); try { JSON.parse(text); } catch { return json({ error: "not valid JSON" }, 400); } await env.STORE.put(text); return json({ ok: true, bytes: text.length }); }
   }
   if (url.pathname === "/api/session" && request.method === "POST") {
     if (!env.OPENAI_API_KEY) return json({ error: "OPENAI_API_KEY is not set on the server" }, 500);
