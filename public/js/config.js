@@ -14,7 +14,9 @@ const DEFAULTS = {
   debug: false,
 };
 const KEY = "portrait.config.v1";
-const saved = () => JSON.parse(localStorage.getItem(KEY) || "{}");
+// A corrupt stored value (a bad write, a hand edit) used to throw here and kill the
+// whole app at import time. Fall back to defaults instead; the user can re-save.
+const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
 export const config = { ...DEFAULTS, ...saved() };
 // Fill name, wake names and persona from the character file, unless the user typed their own in settings.
 export function applyCharacter(meta) {
