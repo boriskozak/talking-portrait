@@ -31,7 +31,8 @@
     "mouth-slight": 14,
     "mouth-mid": 64,
     "mouth-wide": 153
-   }
+   },
+   "openScale": 0.6
   },
   "head": {
    "cx": 604,

@@ -42,8 +42,15 @@ export async function loadCharacter(id) {
   const outfitChoice = savedOutfit(id) || meta.outfit || "";
   const outfit = pickOutfit(meta, outfitChoice);
   const { image, extras } = await loadOutfitImages(id, outfit);
-  const saved = localStorage.getItem(RIG_KEY(id));
-  let rig = saved ? JSON.parse(saved) : meta.rig || null, rigSource = saved ? "marked on this tablet" : meta.rig ? "character file" : "";
+  // Marks made on this device win, unless the character file's face settings changed since they were made
+  // (an update from GitHub should never be hidden by old marks).
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(RIG_KEY(id)) || "null"); } catch {}
+  if (saved && meta.rig) {
+    const fileNow = JSON.stringify(meta.rig);
+    if (!saved.fileRig || saved.fileRig !== fileNow) { saved = null; localStorage.removeItem(RIG_KEY(id)); }
+  }
+  let rig = saved ? saved.rig : meta.rig || null, rigSource = saved ? "marked on this tablet" : meta.rig ? "character file" : "";
   if (!rig) { rig = await findFace(image).catch(() => null); if (rig) rigSource = "found automatically"; }
   let face = null;
   if (meta.face) {   // "face": "face/face.json", with atlas.png next to it
@@ -53,7 +60,7 @@ export async function loadCharacter(id) {
   return { id, meta, image, extras, rig, rigSource, outfit, outfitChoice, face };
 }
 
-export function saveRig(id, rig) { localStorage.setItem(RIG_KEY(id), JSON.stringify(rig)); }
+export function saveRig(id, rig, meta) { localStorage.setItem(RIG_KEY(id), JSON.stringify({ rig, fileRig: meta?.rig ? JSON.stringify(meta.rig) : null })); }
 export function clearRig(id) { localStorage.removeItem(RIG_KEY(id)); }
 
 // Human faces only. Animals need marking by hand (settings, "Mark the face").
