@@ -40,7 +40,7 @@ Press and hold anywhere on the tablet (or press S on a laptop). Pick her outfit 
 A character can have painted face frames: the same painting with only part of the face changed. They are packed
 into one texture with `tools/make_face_atlas.py` and layer over every outfit, because the head is identical in all of them.
 
-    python3 make_face_atlas.py neutral.png public/characters/ruby/face \
+    python3 tools/make_face_atlas.py neutral.png public/characters/ruby/face \
       blink=blink.png mouth-slight=... mouth-wide=... mouth-round=... mouth-ee=... \
       look-left=... look-right=... look-up=... amused=... surprised=... skeptical=... stern=... sleepy=...
 
