@@ -360,6 +360,8 @@ export class PaintedPortrait {
     const breaks = sizes.length >= 3 ? [0.15, 0.6, 1] : sizes.length === 2 ? [0.6, 1] : [1];
     let need = 0, lo = 0, prev = 0;
     for (let i = 0; i < sizes.length; i++) { const hi = breaks[Math.min(i, breaks.length - 1)]; if (o <= hi || i === sizes.length - 1) { need = prev + (sizes[i][1] - prev) * clamp((o - lo) / Math.max(1e-6, hi - lo), 0, 1); break; } lo = hi; prev = sizes[i][1]; }
+    // per-character: some paintings have bigger mouths than others, so "openScale" in the rig turns the whole range down (Ruby is 1)
+    need *= this.rig.mouth.openScale ?? 1;
     const m = this.ms = this.ms || { shape: "", held: 1 };
     m.held += dt;
     let want = "";

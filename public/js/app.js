@@ -348,7 +348,7 @@ $("mark").addEventListener("pointerup", (e) => {
   if (marking.length < 6) return showMarkStep();
   const rig = rigFromTaps(marking); marking = null; S.marking = false;
   $("mark").hidden = true; $("mark").querySelectorAll(".markdot").forEach((d) => d.remove());
-  saveRig(character.id, rig); character.rig = rig; character.rigSource = "marked on this tablet";
+  saveRig(character.id, rig, character.meta); character.rig = rig; character.rigSource = "marked on this tablet";
   portrait.setImage(character.image, rig, character.extras);
   log("rig for", character.id, JSON.stringify(rig));
   flash("Face marked. Watch her blink and talk. If it looks off, mark it again.");
