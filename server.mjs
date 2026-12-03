@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { handleApi } from "./core.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".bin": "application/octet-stream", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".bin": "application/octet-stream", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".ico": "image/x-icon" };
 const PORT = Number(process.env.PORT || 8787);
 const DATA = join(fileURLToPath(new URL(".", import.meta.url)), "data");
 const env = { ...process.env, STORE: {
