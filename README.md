@@ -76,7 +76,6 @@ Use Bluetooth for the speakerphone, so the USB-C port stays free for power.
 
 ## Try it tonight on your PC (no tablet needed)
 
-    cd app
     OPENAI_API_KEY=sk-... node server.mjs
 
 Open http://localhost:8787 in Chrome, touch the painting, allow camera and mic. Walk up and say hello. Tell her your name when she asks. For settings: press S, click the gear that appears top-right when you move the mouse, or right-click. On the tablet, press and hold anywhere for a second. Turn on "Show what she hears and says" to watch the transcript.
