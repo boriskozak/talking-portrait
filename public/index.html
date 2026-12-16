@@ -63,6 +63,7 @@
     <div><label>Latitude (for weather)</label><input type="number" step="0.01" id="set-lat"></div>
     <div><label>Longitude</label><input type="number" step="0.01" id="set-lon"></div>
     <div><label>Device token</label><input type="text" id="set-token"></div>
+    <div><label>Who may ask Muse (name she knows them by = their Muse bridge), e.g. Boris=boris</label><input type="text" id="set-muse" placeholder="Boris=boris"><div id="muse-status" style="opacity:.7;font-size:13px"></div></div>
     <div><label>Brain (applies after reload)</label><select id="set-brain"><option value="auto">whatever the server is set to</option><option value="realtime">OpenAI realtime voice (fast, can be interrupted)</option><option value="pipeline">pipeline: transcribe, think, speak (works with Muse)</option></select></div>
     <div><label><input type="checkbox" id="set-debug"> Show what {she} hear{s} and say{s}</label></div>
     <div><label><input type="checkbox" id="set-debugcam"> Show what {she} see{s} (camera, face box, where {she} look{s})</label></div>

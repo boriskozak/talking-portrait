@@ -12,6 +12,7 @@ const DEFAULTS = {
   lat: 40.84, lon: -74.2,      // for outdoor weather comments
   deviceToken: "",             // must match DEVICE_TOKEN on the server, if you set one
   debug: false,
+  museAccess: "",             // who may ask Muse through her, by the name she knows them by: "Boris=boris, Hillary=hillary" (the part after = names the server's bridge)
   camRotate: "auto",          // camera picture: "auto", or 0 / 90 / 180 / 270 if her tablet hands the page a sideways picture
   camFlip: false,              // swap her left and right if she looks the wrong way
   camCenter: 0,                // where straight ahead is in the camera picture (the camera sits off to one side); set with "Center her gaze on me"

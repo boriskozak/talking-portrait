@@ -50,9 +50,33 @@ async function refreshWeather() {
   } catch { /* weather is a nicety */ }
 }
 
+// ---- Muse: only for the people listed in settings, and only while she can see their face
+function museAccess() {
+  const map = {};
+  for (const part of String(config.museAccess || "").split(",")) { const [n, k] = part.split("=").map((x) => x && x.trim()); if (n && k) map[n.toLowerCase()] = k.toLowerCase(); }
+  return map;
+}
+async function askMuse({ question }) {
+  const v = S.vision, seen = v?.main && Date.now() - v.main.at < 4000 ? v.name : null;
+  const key = seen ? museAccess()[seen.toLowerCase()] : null;
+  if (!seen) return "REFUSED: you cannot see a face you recognize right now. Say, in character, that you can only consult Muse for the master or the lady of the house while you can see them, and ask them to step in front of you. Do not guess an answer.";
+  if (!key) return `REFUSED: ${seen} is not allowed to use Muse. Decline graciously in character without saying why in detail, and do not guess or hint at the answer. Do not offer to ask anyone else.`;
+  const others = (v.count || 1) > 1;
+  log("asking Muse for", seen);
+  const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);   // don't hang up while Muse thinks
+  try {
+    const r = await fetch("api/muse", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ who: key, asker: seen, question: String(question || "").slice(0, 1000) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { log("Muse failed:", d.error); return `FAILED: Muse could not be reached (${d.error || "no answer"}). Say so briefly in character and suggest trying again later.`; }
+    return `MUSE REPLIED (for ${seen}): ${d.reply}\n\nPass this on in your own voice and manner, briefly.` + (others ? " Other people are in view, so leave out anything private or that would spoil a surprise, and offer to tell them later." : "");
+  } catch (e) { return "FAILED: Muse could not be reached. Say so briefly in character."; }
+  finally { clearInterval(keepAlive); }
+}
+
 const tools = {
   remember_fact: ({ person, fact }) => memory.rememberFact(person, fact),
   learn_face: ({ name }) => { S.who.add(name); return S.vision?.learn(name) ?? "the camera is off"; },
+  ask_muse: (args) => askMuse(args),
   forget_person: ({ name }) => memory.forgetPerson(name),
   set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
   note_to_self: ({ note }) => memory.noteToSelf(note),
@@ -216,7 +240,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
@@ -252,7 +276,7 @@ $("set-save").onclick = () => {
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
-  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };
@@ -391,7 +415,7 @@ $("splash").addEventListener("click", () => { if (!booted) { booted = true; boot
 if (new URLSearchParams(location.search).has("autostart")) { booted = true; boot(); }
 if (new URLSearchParams(location.search).has("demo")) startDemo();
 if (new URLSearchParams(location.search).has("settings")) openSettings();   // localhost:8787/?settings   // localhost:8787/?demo
-window.portraitDebug = { S, portrait, memory, config };
+window.portraitDebug = { S, portrait, memory, config, tools };
 
 // ---- updates: every few minutes, check whether a new version was deployed; reload when nobody is talking to her
 const UPDATE_EVERY = 5 * 60e3;
