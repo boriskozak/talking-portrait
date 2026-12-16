@@ -85,7 +85,7 @@ Open http://localhost:8787 in Chrome, touch the painting, allow camera and mic. 
 1. Host it somewhere with https, because browsers only give camera and mic to secure pages. The included Cloudflare Worker does it for free:
    `npx wrangler secret put OPENAI_API_KEY`, `npx wrangler secret put DEVICE_TOKEN`, `npx wrangler deploy`.
 2. On the tablet, install Fully Kiosk Browser from Google Play. Set the start URL to your Worker address. Turn on webcam access, microphone access, keep screen on, autoplay audio, and kiosk mode. Lock rotation to portrait.
-3. Open settings in the portrait (hold bottom-left) and type the same device token.
+3. Open settings in the portrait (press and hold anywhere for a second) and type the same device token.
 4. Pair the speakerphone over Bluetooth if you bought one.
 
 ## How she works
