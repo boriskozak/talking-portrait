@@ -18,7 +18,7 @@ export const TOOLS = [
 // Only offered when the server has a Muse bridge set up (MUSE_BRIDGES secret). The app decides who may use it from
 // the face in front of her, so the kids can't ask someone else's Muse anything.
 export const MUSE_TOOL = { type: "function", name: "ask_muse",
-  description: "Ask the household's Muse assistant something you cannot know yourself: the person's calendar, plans, reminders, messages, the news, facts. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking from their face and may refuse; if it refuses, decline graciously and never guess the answer.",
+  description: "Ask the household's Muse assistant. Call it on your own, without being told to, whenever someone asks something you cannot answer from what you already know: schedules and times (practices, appointments, pickups), the calendar, plans, reminders, messages, the weather, the news, facts. They never need to say the word Muse. If you already know the answer from your notes, just answer. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking from their face and may refuse; if it refuses, decline graciously and never guess the answer.",
   parameters: { type: "object", properties: { question: { type: "string", description: "the question, written out in full as the person would ask Muse" } }, required: ["question"] } };
 function museBridges(env) { try { const b = JSON.parse(env.MUSE_BRIDGES || "{}"); return b && typeof b === "object" ? b : {}; } catch { return {}; } }
 const toolsFor = (env) => (Object.keys(museBridges(env)).length ? [...TOOLS, MUSE_TOOL] : TOOLS);
