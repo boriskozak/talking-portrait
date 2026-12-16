@@ -40,38 +40,38 @@
 <div id="mark" hidden><div id="mark-bar"><span id="mark-text"></span><button id="mark-cancel">Cancel</button></div></div>
 <pre id="debug" hidden></pre>
 <canvas id="debugcam" width="200" height="150" hidden style="position:fixed;left:10px;top:10px;border:1px solid #5a4a36;border-radius:6px;z-index:11;pointer-events:none;opacity:.9"></canvas>
-<div id="splash">Touch the painting to wake her</div>
+<div id="splash">Touch the painting to wake {her}</div>
 <div id="settings" hidden>
   <h2>The portrait</h2>
   <div id="usage"></div>
-  <h3>People she knows</h3><div id="people"></div>
-  <h3>Who she has become</h3><div id="sheet" style="opacity:.85;white-space:pre-wrap"></div>
-  <h3>Her diary</h3><div id="diary" style="opacity:.85;white-space:pre-wrap;font-size:14px"></div>
+  <h3>People {she} know{s}</h3><div id="people"></div>
+  <h3>Who {she} {has} become</h3><div id="sheet" style="opacity:.85;white-space:pre-wrap"></div>
+  <h3>{His} diary</h3><div id="diary" style="opacity:.85;white-space:pre-wrap;font-size:14px"></div>
   <h3>Who is in the frame</h3>
   <div class="two"><div><label>Character</label><select id="set-character"></select></div><div><label>&nbsp;</label><span id="rig-info" style="opacity:.8;font-size:14px"></span></div></div>
   <div class="two"><div><label>Outfit (changes right away)</label><select id="set-outfit"></select></div>
-    <div><label>Her voice</label><div style="display:flex;gap:8px"><select id="set-voice" style="flex:1"></select><button id="set-hear" style="margin:0">Hear it</button></div></div></div>
+    <div><label>{His} voice</label><div style="display:flex;gap:8px"><select id="set-voice" style="flex:1"></select><button id="set-hear" style="margin:0">Hear it</button></div></div></div>
   <div><button id="set-demo">Silent demo (loops every animation)</button></div>
   <div><button id="set-mark">Mark the face</button><button id="set-unmark">Forget the marks</button></div>
   <h3>Behavior</h3>
   <div class="two">
-    <div><label>Her name</label><input type="text" id="set-name"></div>
-    <div><label>She wakes when</label><select id="set-wake"><option value="name">she sees a face, is tapped, or hears her name</option><option value="face">she sees a face or is tapped (never listens otherwise)</option></select></div>
+    <div><label>{His} name</label><input type="text" id="set-name"></div>
+    <div><label>{She} wake{s} when</label><select id="set-wake"><option value="name">{she} see{s} a face, {is} tapped, or hear{s} {his} name</option><option value="face">{she} see{s} a face or {is} tapped (never listen{s} otherwise)</option></select></div>
     <div><label>Names to listen for (comma separated)</label><input type="text" id="set-names"></div>
     <div><label>Talk limit per day (minutes)</label><input type="number" id="set-min"></div>
-    <div><label>Quiet hours (no greeting when she sees a face; her name or a tap still wake her)</label><input type="time" id="set-quiet-start"> to <input type="time" id="set-quiet-end"></div>
+    <div><label>Quiet hours (no greeting when {she} see{s} a face; {his} name or a tap still wake{s} {her})</label><input type="time" id="set-quiet-start"> to <input type="time" id="set-quiet-end"></div>
     <div><label>Latitude (for weather)</label><input type="number" step="0.01" id="set-lat"></div>
     <div><label>Longitude</label><input type="number" step="0.01" id="set-lon"></div>
     <div><label>Device token</label><input type="text" id="set-token"></div>
     <div><label>Brain (applies after reload)</label><select id="set-brain"><option value="auto">whatever the server is set to</option><option value="realtime">OpenAI realtime voice (fast, can be interrupted)</option><option value="pipeline">pipeline: transcribe, think, speak (works with Muse)</option></select></div>
-    <div><label><input type="checkbox" id="set-debug"> Show what she hears and says</label></div>
-    <div><label><input type="checkbox" id="set-debugcam"> Show what she sees (camera, face box, where she looks)</label></div>
+    <div><label><input type="checkbox" id="set-debug"> Show what {she} hear{s} and say{s}</label></div>
+    <div><label><input type="checkbox" id="set-debugcam"> Show what {she} see{s} (camera, face box, where {she} look{s})</label></div>
     <div><label>Camera picture <select id="set-camrot"><option value="auto">Automatic</option><option value="0">Upright</option><option value="90">Turn it right</option><option value="270">Turn it left</option><option value="180">Upside down</option></select></label>
-      <label><input type="checkbox" id="set-camflip"> Swap her left and right</label>
+      <label><input type="checkbox" id="set-camflip"> Swap {his} left and right</label>
       <button type="button" id="set-camreset">Find the camera's direction again</button></div>
-    <div><button type="button" id="set-camcenter">Center her gaze on me</button> <span id="camcenter-msg" class="hint">Stand where she should look straight at you, then tap.</span></div>
+    <div><button type="button" id="set-camcenter">Center {his} gaze on me</button> <span id="camcenter-msg" class="hint">Stand where {she} should look straight at you, then tap.</span></div>
   </div>
-  <label>Who she is</label><textarea id="set-persona"></textarea>
+  <label>Who {she} {is}</label><textarea id="set-persona"></textarea>
   <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
 </div>
 <script type="module" src="js/app.js"></script>
