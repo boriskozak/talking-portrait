@@ -105,6 +105,10 @@ Open http://localhost:8787 in Chrome, touch the painting, allow camera and mic. 
 - **Backup:** every change is copied to your server within 5 seconds (`data/memory.json` with Node, a KV namespace on Cloudflare, see wrangler.toml). A wiped tablet restores itself on first load. The backup includes face samples.
 - Settings shows her diary and character description, with buttons for "Tidy memory now" and "Restore from backup".
 
+## Asking your Muse (optional)
+
+"Lady Ruby, ask Muse what's on my calendar tomorrow." She passes the question to your own Muse through a small bridge on a Linux box at home, and answers in her own voice. Only for people listed under "Who may ask Muse" in her settings, and only while she can see their face. Setup: [`tools/muse-bridge/README.md`](tools/muse-bridge/README.md). Until a bridge is set up, she doesn't offer it.
+
 ## Which model she uses, and using Muse
 
 Two brains, switchable in settings or with `BRAIN` on the server:
