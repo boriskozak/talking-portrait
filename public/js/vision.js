@@ -3,7 +3,7 @@ import * as faceapi from "../vendor/face-api.esm.js";
 import { matchFace, addFace } from "./memory.js";
 
 export class Vision {
-  constructor(video) { this.video = video; this.main = null; this.name = null; this.lastDescriptor = null; this.lastDescriptorAt = 0; this.light = 0.5; this.ready = false; this.onUpdate = () => {}; }
+  constructor(video) { this.video = video; this.rotate = "auto"; this.flip = false; this.center = 0; this.main = null; this.name = null; this.lastDescriptor = null; this.lastDescriptorAt = 0; this.light = 0.5; this.ready = false; this.onUpdate = () => {}; }
 
   async start(stream) {
     this.video.srcObject = stream; await this.video.play().catch(() => {});
@@ -16,7 +16,38 @@ export class Vision {
     // motion: compare small grayscale frames to notice anyone moving anywhere in view, even side-on
     this.mcanvas = document.createElement("canvas"); this.mcanvas.width = 64; this.mcanvas.height = 48;
     this.mctx = this.mcanvas.getContext("2d", { willReadFrequently: true }); this.prevGray = null; this.motion = null;
+    // the upright camera picture everything else looks at (some tablets hand the page a sideways picture in portrait)
+    this.frame = document.createElement("canvas"); this.fctx = this.frame.getContext("2d", { willReadFrequently: true });
+    this.probe = 0; this.sinceFace = 0;
+    try { this.autoRot = JSON.parse(localStorage.getItem("portrait.camrot") || "null"); } catch { this.autoRot = null; }
     this.ready = true; this.loop();
+  }
+
+  // How far to turn the camera picture: the setting, or in "auto" a guess that is confirmed by finding a face.
+  rotation(v) {
+    if (this.rotate !== "auto") return +this.rotate || 0;
+    const sideways = innerHeight > innerWidth && v.videoWidth > v.videoHeight;   // portrait screen, landscape picture
+    if (!sideways) return 0;
+    const key = `${v.videoWidth}x${v.videoHeight}`;
+    if (this.autoRot && this.autoRot.key === key) return this.autoRot.rot;
+    return [0, 90, 270][this.probe % 3];          // not known yet: upright first, then each way until a face turns up
+  }
+  setRotate(rotate, flip, center) { this.rotate = rotate ?? "auto"; this.flip = !!flip; this.center = +center || 0; this.prevGray = null; }
+  // The camera sits off to one side of the screen, so someone straight in front of her shows up off-center. This measures that.
+  centerOnMe() { if (!this.main || Date.now() - this.main.at > 1500) return null; this.center = Math.max(-0.8, Math.min(0.8, this.rawX)); return this.center; }
+  forgetAutoRotation() { this.autoRot = null; localStorage.removeItem("portrait.camrot"); this.prevGray = null; }
+
+  drawFrame(v, rot) {
+    const vw = v.videoWidth, vh = v.videoHeight, k = Math.min(1, 640 / Math.max(vw, vh));
+    const w = Math.round(vw * k), h = Math.round(vh * k), turn = rot === 90 || rot === 270;
+    const f = this.frame, x = this.fctx;
+    if (f.width !== (turn ? h : w) || f.height !== (turn ? w : h)) { f.width = turn ? h : w; f.height = turn ? w : h; }
+    x.save();
+    if (rot === 90) { x.translate(f.width, 0); x.rotate(Math.PI / 2); }
+    else if (rot === 270) { x.translate(0, f.height); x.rotate(-Math.PI / 2); }
+    else if (rot === 180) { x.translate(f.width, f.height); x.rotate(Math.PI); }
+    x.drawImage(v, 0, 0, w, h); x.restore();
+    return f;
   }
 
   async loop() {
@@ -24,8 +55,10 @@ export class Vision {
     while (this.ready) {
       const t0 = performance.now();
       try {
-        const v = this.video;
-        if (v.readyState >= 2 && v.videoWidth) {
+        const cam = this.video;
+        if (cam.readyState >= 2 && cam.videoWidth) {
+          const rot = this.rotation(cam), v = this.drawFrame(cam, rot), fw = v.width, fh = v.height;
+          this.rot = rot;
           this.ctx.drawImage(v, 0, 0, 32, 20);
           const px = this.ctx.getImageData(0, 0, 32, 20).data; let sum = 0;
           for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
@@ -38,7 +71,7 @@ export class Vision {
             for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) { const i = y * 64 + x; if (Math.abs(gray[i] - this.prevGray[i]) > 22) { cnt++; sx += x; sy += y; } }
             const frac = cnt / gray.length;
             // ignore tiny flicker and whole-frame changes (lights switching, camera exposure jumps)
-            if (frac > 0.012 && frac < 0.5) this.motion = { x: 1 - 2 * (sx / cnt / 64), y: 2 * (sy / cnt / 48) - 1, amount: frac, at: Date.now() };
+            if (frac > 0.012 && frac < 0.5) this.motion = { x: Math.max(-1, Math.min(1, (this.flip ? -1 : 1) * (1 - 2 * (sx / cnt / 64)) - this.center)), y: 2 * (sy / cnt / 48) - 1, amount: frac, at: Date.now() };
           }
           this.prevGray = gray;
           const identify = n++ % 4 === 0;            // recognizing is the slow part, so do it on every fourth pass
@@ -48,9 +81,18 @@ export class Vision {
           faces.sort((a, b) => b.box.width - a.box.width);
           const f = faces[0];
           if (f) {
-            this.main = { x: 1 - 2 * ((f.box.x + f.box.width / 2) / v.videoWidth), y: 2 * ((f.box.y + f.box.height / 2) / v.videoHeight) - 1, size: f.box.width / v.videoWidth, at: Date.now() };
+            this.rawX = (this.flip ? -1 : 1) * (1 - 2 * ((f.box.x + f.box.width / 2) / fw));
+            this.main = { x: Math.max(-1, Math.min(1, this.rawX - this.center)), y: 2 * ((f.box.y + f.box.height / 2) / fh) - 1, size: f.box.width / fw, at: Date.now() };
+            this.sinceFace = 0;
+            // auto: the first way round that shows a face is the right one; remember it for this camera
+            if (this.rotate === "auto" && innerHeight > innerWidth && cam.videoWidth > cam.videoHeight && !(this.autoRot && this.autoRot.key === `${cam.videoWidth}x${cam.videoHeight}`)) {
+              this.autoRot = { key: `${cam.videoWidth}x${cam.videoHeight}`, rot }; localStorage.setItem("portrait.camrot", JSON.stringify(this.autoRot));
+            }
             if (f.descriptor) { this.lastDescriptor = f.descriptor; this.lastDescriptorAt = Date.now(); this.name = matchFace(f.descriptor); }
-          } else if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; }
+          } else {
+            if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; }
+            if (++this.sinceFace % 3 === 0) { this.probe++; this.prevGray = null; }   // auto, still unsure: try the next way round
+          }
           this.count = faces.length; this.lastFaces = faces;
           if (this.debugCanvas) this.drawDebug(v, faces);
           this.onUpdate(this);
@@ -62,12 +104,16 @@ export class Vision {
 
   // "Show what she sees": a small mirrored camera view with the face box, motion spot and where she's looking.
   drawDebug(v, faces) {
-    const c = this.debugCanvas, x = c.getContext("2d"), w = c.width, h = c.height;
-    x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore();     // mirrored, like a selfie
+    const c = this.debugCanvas, want = Math.round(c.width * v.height / v.width);
+    if (c.height !== want) c.height = want;                       // match the picture's shape (portrait or landscape)
+    const x = c.getContext("2d"), w = c.width, h = c.height;
+    x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h); x.restore();     // mirrored, like a selfie (v is the upright picture)
     x.lineWidth = 2;
-    for (const f of faces) { const b = f.box, sx = w / v.videoWidth, sy = h / v.videoHeight; x.strokeStyle = f === faces[0] ? "#4f4" : "#ff4"; x.strokeRect(w - (b.x + b.width) * sx, b.y * sy, b.width * sx, b.height * sy); }
-    if (this.motion && Date.now() - this.motion.at < 1500) { x.fillStyle = "#f44"; x.beginPath(); x.arc((1 - (1 - this.motion.x) / 2) * w, (this.motion.y + 1) / 2 * h, 6, 0, 7); x.fill(); }
+    for (const f of faces) { const b = f.box, sx = w / v.width, sy = h / v.height; x.strokeStyle = f === faces[0] ? "#4f4" : "#ff4"; x.strokeRect(w - (b.x + b.width) * sx, b.y * sy, b.width * sx, b.height * sy); }
+    if (this.motion && Date.now() - this.motion.at < 1500) { x.fillStyle = "#f44"; x.beginPath(); x.arc((1 - (1 - (this.flip ? -1 : 1) * this.motion.x) / 2) * w, (this.motion.y + 1) / 2 * h, 6, 0, 7); x.fill(); }
     x.fillStyle = "rgba(0,0,0,.6)"; x.fillRect(0, h - 18, w, 18); x.fillStyle = "#fff"; x.font = "12px monospace";
+    x.fillStyle = "rgba(0,0,0,.6)"; x.fillRect(0, 0, w, 18); x.fillStyle = "#fff";
+    x.fillText(`turned ${this.rot || 0}${this.rotate === "auto" ? " auto" : ""}${this.flip ? " flipped" : ""}${this.center ? ` centre ${this.center.toFixed(2)}` : ""}`, 4, 13);
     x.fillText(this.main ? `face x ${this.main.x.toFixed(2)} size ${this.main.size.toFixed(2)}${this.name ? " " + this.name : ""}` : this.motion && Date.now() - this.motion.at < 1500 ? `motion x ${this.motion.x.toFixed(2)}` : "nobody", 4, h - 5);
   }
 

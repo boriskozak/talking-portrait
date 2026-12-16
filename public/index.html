@@ -20,7 +20,7 @@
   #dots.muted .dot { background: #333; } #dots.muted::after { content: "muted"; font-size: 12px; opacity: .7; margin-left: 4px; }
   #flash { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(20, 13, 8, .9); border: 1px solid #5a4a36; padding: 10px 16px; border-radius: 8px; max-width: 80vw; text-align: center; }
   #debug { position: fixed; left: 8px; top: 8px; right: 8px; max-height: 30vh; overflow: hidden; white-space: pre-wrap; font: 12px/1.3 monospace; color: #d8c9a8; background: rgba(0, 0, 0, .5); padding: 6px; pointer-events: none; }
-  #settings { position: fixed; inset: 4vh 5vw; background: #1a120b; border: 1px solid #5a4a36; border-radius: 12px; padding: 22px; overflow: auto; user-select: text; }
+  #settings { position: fixed; z-index: 10; inset: 4vh 5vw; background: #1a120b; border: 1px solid #5a4a36; border-radius: 12px; padding: 22px; overflow: auto; user-select: text; }
   #settings h2 { margin: 0 0 12px; font-weight: normal; } #settings h3 { margin: 20px 0 8px; font-weight: normal; color: #c9a24a; }
   label { display: block; margin: 10px 0 4px; opacity: .8; font-size: 14px; }
   input, select, textarea, button { font: inherit; color: inherit; background: #2a1d12; border: 1px solid #5a4a36; border-radius: 6px; padding: 8px 10px; box-sizing: border-box; }
@@ -39,7 +39,7 @@
 <div id="demo-label" hidden style="position:fixed;left:50%;top:18px;transform:translateX(-50%);background:rgba(20,13,8,.85);border:1px solid #5a4a36;padding:8px 14px;border-radius:8px;font-size:18px"></div>
 <div id="mark" hidden><div id="mark-bar"><span id="mark-text"></span><button id="mark-cancel">Cancel</button></div></div>
 <pre id="debug" hidden></pre>
-<canvas id="debugcam" width="240" height="180" hidden style="position:fixed;left:10px;bottom:10px;border:1px solid #5a4a36;border-radius:6px;z-index:5"></canvas>
+<canvas id="debugcam" width="200" height="150" hidden style="position:fixed;left:10px;top:10px;border:1px solid #5a4a36;border-radius:6px;z-index:11;pointer-events:none;opacity:.9"></canvas>
 <div id="splash">Touch the painting to wake her</div>
 <div id="settings" hidden>
   <h2>The portrait</h2>
@@ -65,6 +65,10 @@
     <div><label>Brain (applies after reload)</label><select id="set-brain"><option value="auto">whatever the server is set to</option><option value="realtime">OpenAI realtime voice (fast, can be interrupted)</option><option value="pipeline">pipeline: transcribe, think, speak (works with Muse)</option></select></div>
     <div><label><input type="checkbox" id="set-debug"> Show what she hears and says</label></div>
     <div><label><input type="checkbox" id="set-debugcam"> Show what she sees (camera, face box, where she looks)</label></div>
+    <div><label>Camera picture <select id="set-camrot"><option value="auto">Automatic</option><option value="0">Upright</option><option value="90">Turn it right</option><option value="270">Turn it left</option><option value="180">Upside down</option></select></label>
+      <label><input type="checkbox" id="set-camflip"> Swap her left and right</label>
+      <button type="button" id="set-camreset">Find the camera's direction again</button></div>
+    <div><button type="button" id="set-camcenter">Center her gaze on me</button> <span id="camcenter-msg" class="hint">Stand where she should look straight at you, then tap.</span></div>
   </div>
   <label>Who she is</label><textarea id="set-persona"></textarea>
   <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
