@@ -7,7 +7,7 @@ const DEFAULTS = {
   brain: "auto",               // "auto" follows the server. "realtime" = OpenAI speech to speech. "pipeline" = transcribe, think with the server's text model (Muse works), speak.
   wakeMode: "name",            // "name" = also wakes when she hears her name across the room. "face" = only a face in front of her or a tap.
   greetOnFace: true,
-  quietStart: "21:00", quietEnd: "06:30",    // no unprompted greetings in this window
+  quietStart: "00:00", quietEnd: "06:30",    // no unprompted greetings in this window (her name or a tap still wake her)
   dailyMinutes: 60,            // cap on talk time per day, to keep the bill predictable
   lat: 40.84, lon: -74.2,      // for outdoor weather comments
   deviceToken: "",             // must match DEVICE_TOKEN on the server, if you set one
