@@ -145,4 +145,4 @@ The printed frame has not been test-printed yet. Check the "measure before print
 
 ## Deploys
 
-The Cloudflare worker `talking-portrait` is connected to this repo. Every push to `main` builds and deploys automatically (`npx wrangler deploy`). Secrets (`OPENAI_API_KEY`, `DEVICE_TOKEN`) live only in Cloudflare and never go in this repo. More than one agent works on this code, so pull before you change anything.
+The Cloudflare worker `talking-portrait` is connected to this repo. Every push to `main` builds and deploys automatically (`npx wrangler deploy`). The tablet checks for a new version every 5 minutes and reloads itself once nobody is talking to her or standing in front of her, so updates reach the wall within about 10 minutes. Secrets (`OPENAI_API_KEY`, `DEVICE_TOKEN`) live only in Cloudflare and never go in this repo. More than one agent works on this code, so pull before you change anything.

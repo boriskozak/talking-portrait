@@ -392,3 +392,41 @@ if (new URLSearchParams(location.search).has("autostart")) { booted = true; boot
 if (new URLSearchParams(location.search).has("demo")) startDemo();
 if (new URLSearchParams(location.search).has("settings")) openSettings();   // localhost:8787/?settings   // localhost:8787/?demo
 window.portraitDebug = { S, portrait, memory, config };
+
+// ---- updates: every few minutes, check whether a new version was deployed; reload when nobody is talking to her
+const UPDATE_EVERY = 5 * 60e3;
+let appSig = null, updatePending = false;
+async function versionSignature() {
+  const base = `characters/${character.id}/`;
+  const files = ["index.html", ...["app", "painted", "vision", "voice", "memory", "config", "characters", "cascade"].map((m) => `js/${m}.js`),
+    base + "character.json", character.meta.face ? base + character.meta.face : null, character.meta.face ? base + character.meta.face.replace(/[^/]*$/, "atlas.png") : null,
+    character.outfit?.image ? base + character.outfit.image : null].filter(Boolean);
+  const parts = await Promise.all(files.map(async (f) => {
+    const bin = f.endsWith(".png") || f.endsWith(".jpg");
+    const r = await fetch(f + (f.includes("?") ? "&" : "?") + "v=" + Date.now(), { method: bin ? "HEAD" : "GET", cache: "no-store" });
+    if (!r.ok) return f + ":missing";
+    const tag = r.headers.get("etag");
+    if (tag) return f + ":" + tag;
+    if (bin) return f + ":" + (r.headers.get("last-modified") || r.headers.get("content-length") || "");
+    const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;   // small text file: hash it
+    return f + ":" + t.length + ":" + h;
+  }));
+  return parts.join("|");
+}
+async function checkForUpdate() {
+  try {
+    const sig = await versionSignature();
+    if (appSig === null) { appSig = sig; return; }
+    if (sig !== appSig && !updatePending) { updatePending = true; log("new version found, will reload when she is free"); }
+  } catch (e) { /* offline: try again next time */ }
+}
+function reloadIfFree() {
+  if (!updatePending) return;
+  const v = S.vision, someoneThere = v?.main && Date.now() - v.main.at < 60e3;
+  if (S.voice?.open || S.busy || S.demo || S.marking || !$("settings").hidden || someoneThere) return;
+  location.reload();
+}
+setTimeout(checkForUpdate, 20e3);
+window.portraitUpdate = { check: checkForUpdate, reloadIfFree, get pending() { return updatePending; } };
+setInterval(checkForUpdate, UPDATE_EVERY);
+setInterval(reloadIfFree, 30e3);
