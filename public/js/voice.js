@@ -52,15 +52,22 @@ export class Voice {
       case "output_audio_buffer.started": this.botSpeaking = true; break;
       case "output_audio_buffer.stopped": case "output_audio_buffer.cleared": this.botSpeaking = false; this.lastActivity = Date.now(); break;
       case "response.output_audio_transcript.done": case "response.audio_transcript.done": this.lastActivity = Date.now(); this.on.botText?.(ev.transcript || ""); break;
+      case "response.created": this.responding = true; break;
       case "response.function_call_arguments.done": {
         let args = {}; try { args = JSON.parse(ev.arguments || "{}"); } catch {}
+        this.toolsRunning = (this.toolsRunning || 0) + 1;
         let out; try { out = await this.tools[ev.name]?.(args); } catch (e) { out = "error: " + e.message; }
+        this.toolsRunning--;
+        if (!this.open) break;                         // she hung up while the tool was working
         this.send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: ev.call_id, output: String(out ?? "ok") } });
         if (ev.name !== "end_conversation") this.pendingTool = true;
+        // a slow tool (asking Muse) can finish after her response already ended: answer now instead of waiting
+        if (!this.responding && !this.toolsRunning && this.pendingTool) { this.pendingTool = false; this.send({ type: "response.create" }); }
         break;
       }
       case "response.done":
-        if (this.pendingTool) { this.pendingTool = false; this.send({ type: "response.create" }); }
+        this.responding = false;
+        if (this.pendingTool && !this.toolsRunning) { this.pendingTool = false; this.send({ type: "response.create" }); }
         break;
       case "error": console.warn("realtime error", ev.error); this.on.error?.(ev.error?.message || "realtime error"); break;
     }
@@ -89,7 +96,7 @@ export class Voice {
   }
 
   async stop(why) {
-    const was = this.open; this.open = false; this.mode = null; this.botSpeaking = false; this.pendingTool = false;
+    const was = this.open; this.open = false; this.mode = null; this.botSpeaking = false; this.pendingTool = false; this.responding = false; this.toolsRunning = 0;
     try { this.dc?.close(); } catch {} try { this.pc?.getSenders().forEach((s) => this.pc.removeTrack(s)); this.pc?.close(); } catch {}
     this.pc = this.dc = this.analyser = null;
     if (was) this.on.closed?.(why, (Date.now() - this.startedAt) / 1000);

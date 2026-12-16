@@ -15,6 +15,14 @@ export const TOOLS = [
     parameters: { type: "object", properties: {} } },
 ];
 
+// Only offered when the server has a Muse bridge set up (MUSE_BRIDGES secret). The app decides who may use it from
+// the face in front of her, so the kids can't ask someone else's Muse anything.
+export const MUSE_TOOL = { type: "function", name: "ask_muse",
+  description: "Ask the household's Muse assistant something you cannot know yourself: the person's calendar, plans, reminders, messages, the news, facts. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking from their face and may refuse; if it refuses, decline graciously and never guess the answer.",
+  parameters: { type: "object", properties: { question: { type: "string", description: "the question, written out in full as the person would ask Muse" } }, required: ["question"] } };
+function museBridges(env) { try { const b = JSON.parse(env.MUSE_BRIDGES || "{}"); return b && typeof b === "object" ? b : {}; } catch { return {}; } }
+const toolsFor = (env) => (Object.keys(museBridges(env)).length ? [...TOOLS, MUSE_TOOL] : TOOLS);
+
 const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
 const pickVoice = (env, v) => (VOICES.includes(v) ? v : env.VOICE || "marin");
 
@@ -33,7 +41,7 @@ export function sessionConfig(env, body) {
       },
       output: { voice: pickVoice(env, body.voice) },
     },
-    tools: TOOLS,
+    tools: toolsFor(env),
     tool_choice: "auto",
   };
 }
@@ -45,18 +53,18 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 const llm = (env) => ({ base: (env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.LLM_API_KEY || env.OPENAI_API_KEY, model: env.LLM_MODEL || "gpt-6-luna" });
 const stt = (env) => ({ base: (env.STT_BASE_URL || env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.STT_API_KEY || env.LLM_API_KEY || env.OPENAI_API_KEY, model: env.STT_MODEL || "gpt-4o-mini-transcribe" });
 const tts = (env) => ({ base: (env.TTS_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.TTS_API_KEY || env.OPENAI_API_KEY, model: env.TTS_MODEL || "", voice: env.TTS_VOICE || env.VOICE || "marin" });
-const CHAT_TOOLS = TOOLS.map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
+const chatTools = (env) => toolsFor(env).map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
 
 export async function handleApi(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return null;
   if (env.DEVICE_TOKEN && request.headers.get("x-device-token") !== env.DEVICE_TOKEN) return json({ error: "bad device token" }, 401);
-  if (url.pathname === "/api/health") return json({ ok: true, brain: env.BRAIN || "realtime", realtime: env.REALTIME_MODEL || "gpt-realtime-2.1-mini", llm: llm(env).model, llmHost: new URL(llm(env).base).host, cloudVoice: !!tts(env).model, backup: !!env.STORE, key: !!(env.OPENAI_API_KEY || env.LLM_API_KEY) });
+  if (url.pathname === "/api/health") return json({ ok: true, brain: env.BRAIN || "realtime", realtime: env.REALTIME_MODEL || "gpt-realtime-2.1-mini", llm: llm(env).model, llmHost: new URL(llm(env).base).host, cloudVoice: !!tts(env).model, backup: !!env.STORE, muse: Object.keys(museBridges(env)), key: !!(env.OPENAI_API_KEY || env.LLM_API_KEY) });
   if (url.pathname === "/api/chat" && request.method === "POST") {
     const L = llm(env); if (!L.key) return json({ error: "no LLM key set on the server" }, 500);
     const body = await request.json().catch(() => ({}));
     const payload = { model: L.model, messages: (body.messages || []).slice(-80) };
-    if (body.tools) { payload.tools = CHAT_TOOLS; payload.tool_choice = "auto"; }
+    if (body.tools) { payload.tools = chatTools(env); payload.tool_choice = "auto"; }
     if (body.json) payload.response_format = { type: "json_object" };
     const r = await fetch(`${L.base}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${L.key}`, "content-type": "application/json" }, body: JSON.stringify(payload) });
     const data = await r.json().catch(() => ({}));
@@ -92,6 +100,19 @@ export async function handleApi(request, env) {
     if (!env.STORE) return json({ error: "no backup storage configured" }, 501);
     if (request.method === "GET") { const v = await env.STORE.get(); return v ? new Response(v, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : json({ empty: true }); }
     if (request.method === "PUT") { const text = await request.text(); if (text.length > 4e6) return json({ error: "too large" }, 413); try { JSON.parse(text); } catch { return json({ error: "not valid JSON" }, 400); } await env.STORE.put(text); return json({ ok: true, bytes: text.length }); }
+  }
+  if (url.pathname === "/api/muse" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const b = museBridges(env)[String(body.who || "").toLowerCase()];
+    if (!b?.url || !b?.secret) return json({ ok: false, error: "no Muse bridge for that person" }, 404);
+    const question = String(body.question || "").slice(0, 1000).trim();
+    if (!question) return json({ ok: false, error: "no question" }, 400);
+    try {
+      const r = await fetch(b.url.replace(/\/$/, "") + "/ask", { method: "POST", headers: { authorization: `Bearer ${b.secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ question, asker: String(body.asker || "").slice(0, 40) }), signal: AbortSignal.timeout(110e3) });
+      const data = await r.json().catch(() => ({}));
+      return json(data.ok ? { ok: true, reply: String(data.reply || "").slice(0, 4000) } : { ok: false, error: data.error || `bridge said ${r.status}` });
+    } catch (e) { return json({ ok: false, error: "the Muse bridge at home is not reachable" }); }
   }
   if (url.pathname === "/api/session" && request.method === "POST") {
     if (!env.OPENAI_API_KEY) return json({ error: "OPENAI_API_KEY is not set on the server" }, 500);
