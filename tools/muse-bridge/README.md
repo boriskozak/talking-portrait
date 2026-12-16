@@ -12,27 +12,48 @@ Questions go to a side chat called `lady-ruby`, so they stay out of your main Mu
 
 ## What you need
 
-- A Linux computer with Bluetooth that stays on at home, like a Raspberry Pi (a Zero 2 W is enough).
+- A Raspberry Pi Zero 2 W (or a 3B+, 4 or 5), its power supply, and a microSD card (16 GB or more).
 - A Muse SDK token from gadgets.muse.ai (Account > SDK tokens).
-- The Muse app on your phone.
+- The Muse app on your phone, with Settings > Devices > Developer mode > Allow community devices on.
 - A free Tailscale account (gives the bridge a private https address the worker can reach).
+- On your Mac: Node (for `npx wrangler`).
 
-## Setup, about 20 minutes
+The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to pair it with your phone.
 
-1. **Muse gadget.** On the box, install Meta's Linux kit and pair it with your phone, following
-   `linux/README.md` in facebookincubator/muse-gadget-sdk. Paste your SDK token into the install
-   command over SSH; it stays on the box.
-2. **Tailscale.** `curl -fsSL https://tailscale.com/install.sh | sh`, then `sudo tailscale up` and sign in.
-   Turn on Funnel for your tailnet when it asks.
-3. **Bridge.** Copy this folder to the box, then from the account the Muse gadget runs as:
-   `sudo bash setup.sh`. It installs the bridge as a service, shares it over Funnel, and prints one line.
-4. **Cloudflare.** Worker `talking-portrait` > Settings > Variables and secrets > Add > type Secret,
-   name `MUSE_BRIDGES`, value: the line `setup.sh` printed. Deploy.
-5. **Portrait.** In her settings, "Who may ask Muse": `Boris=boris` (the name she knows you by = the
-   name in that line). Save.
+## Setup, about 30 minutes
 
-Adding Hillary later: a second box (or a second gadget pairing) for her Muse, run `setup.sh` there, and
-merge its entry into the same `MUSE_BRIDGES` value: `{"boris": {...}, "hillary": {...}}`. Then set
+1. **Flash the card (Mac).** Raspberry Pi Imager > device Raspberry Pi Zero 2 W > OS Raspberry Pi OS Lite
+   (64-bit). Edit settings: hostname `ruby-muse`, a username and password, your Wi-Fi, and on the Services
+   tab turn on SSH with password login. Write, put the card in the Pi, plug it in, wait 3 minutes.
+2. **Run the setup (Pi, over SSH from the Mac).**
+
+   ```
+   ssh YOURNAME@ruby-muse.local
+   git clone https://github.com/boriskozak/talking-portrait && bash talking-portrait/tools/muse-bridge/pi-setup.sh
+   ```
+
+   It installs Tailscale (open the link it prints and sign in), then Meta's Muse kit (paste your SDK token
+   when it asks; it stays hidden and stays on the Pi), then pairing: in the Muse app, Settings > Devices >
+   Add Device, pick `MuseGadgetXXXXXX`, keep your phone near the Pi. Then it installs the bridge and shares
+   it over Tailscale Funnel (the first time, Tailscale prints a link to turn Funnel on; open it).
+3. **Send the address and secret to Cloudflare (Mac, in a new terminal).** Nothing to copy by hand:
+
+   ```
+   npx wrangler login
+   ssh YOURNAME@ruby-muse.local muse-bridge-config boris | npx wrangler secret put MUSE_BRIDGES --name talking-portrait
+   ```
+
+4. **Portrait.** In her settings, "Who may ask Muse": `Boris=boris` (the name she knows you by = the
+   name in that command). Save.
+
+Running `pi-setup.sh` again is safe: finished steps skip themselves. `sudo musegadget pair` reopens pairing,
+`sudo musegadget doctor` checks the Muse side, `systemctl status muse-bridge` checks the bridge.
+
+Muse runs commands on the Pi as the account you set up. If that account can use sudo (the default on
+Raspberry Pi OS), so can Muse. That's handy ("Muse, install Pi-hole on the Pi") and fine for a box that only
+does this; make a separate account without sudo if you'd rather Muse couldn't.
+
+Adding Hillary later: a second Pi paired to her Muse, run `pi-setup.sh` there, and merge its entry into the same `MUSE_BRIDGES` value: `{"boris": {...}, "hillary": {...}}`. Then set
 `Boris=boris, Hillary=hillary` in her settings.
 
 ## Safety
@@ -44,4 +65,4 @@ merge its entry into the same `MUSE_BRIDGES` value: `{"boris": {...}, "hillary":
 - Face recognition is a convenience lock, not a vault: a good photo of you might fool it. Don't connect a
   Muse that can do things you'd mind a houseguest triggering.
 - To switch it off: delete `MUSE_BRIDGES` in Cloudflare. She stops offering it on the next conversation.
-  New secret: `sudo bash setup.sh --new-secret`, then update Cloudflare.
+  New secret: `sudo bash setup.sh --new-secret`, then rerun step 3.

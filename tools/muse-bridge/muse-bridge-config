@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Prints the MUSE_BRIDGES value for Cloudflare, and nothing else, so it can be piped straight into wrangler:
+#   ssh <pi>.local muse-bridge-config boris | npx wrangler secret put MUSE_BRIDGES --name talking-portrait
+# The argument is the key used in the portrait's "Who may ask Muse" setting (default: boris).
+set -euo pipefail
+WHO_KEY="${1:-boris}"
+[[ "$WHO_KEY" =~ ^[a-z0-9_-]+$ ]] || { echo "Use a short lowercase name, like boris" >&2; exit 1; }
+SECRET_FILE="${MUSE_BRIDGE_SECRET_FILE:-/etc/muse-bridge/secret}"
+[ -r "$SECRET_FILE" ] || { echo "Can't read $SECRET_FILE. Run this as the account that runs the bridge, or run setup.sh first." >&2; exit 1; }
+HOST="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
+[ -n "$HOST" ] || { echo "Tailscale isn't signed in. Run: sudo tailscale up" >&2; exit 1; }
+WHO_KEY="$WHO_KEY" HOST="$HOST" SECRET_FILE="$SECRET_FILE" python3 -c '
+import json, os
+secret = open(os.environ["SECRET_FILE"]).read().strip()
+print(json.dumps({os.environ["WHO_KEY"]: {"url": "https://" + os.environ["HOST"], "secret": secret}}))'
