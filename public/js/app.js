@@ -16,9 +16,24 @@ applyCharacter(character.meta);
 config.outfitDesc = character.outfit?.desc || "";
 const portrait = new PaintedPortrait($("painting"), character.image, character.rig || guessRig(character.image), character.extras);
 if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.json);
-if (!character.rig) setTimeout(() => flash("Her face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face."), 1500);
+if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
+
+// Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
+const PRON = { she: { she: "she", her: "her", his: "her", is: "is", has: "has", s: "s" }, he: { she: "he", her: "him", his: "his", is: "is", has: "has", s: "s" }, they: { she: "they", her: "them", his: "their", is: "are", has: "have", s: "" } };
+function pr(t) {
+  const w = PRON[config.pronoun] || PRON.she;
+  return t.replace(/\{(she|She|her|Her|his|His|is|has|s)\}/g, (_, k) => { const v = w[k.toLowerCase()]; return k[0] === k[0].toUpperCase() && k !== "s" ? v[0].toUpperCase() + v.slice(1) : v; });
+}
+// The page's own text is written with the same {she}/{his} markers; fill them in for whoever is in the frame.
+const pageTemplates = new Map();
+function applyPronouns() {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode()); ) { if (!pageTemplates.has(n) && /\{(she|She|her|Her|his|His|is|has|s)\}/.test(n.nodeValue)) pageTemplates.set(n, n.nodeValue); }
+  for (const [n, t] of pageTemplates) n.nodeValue = pr(t);
+}
+applyPronouns();
 
 const inQuietHours = () => {
   const now = new Date(), m = now.getHours() * 60 + now.getMinutes(), p = (s) => { const [h, mi] = s.split(":").map(Number); return h * 60 + mi; };
@@ -177,7 +192,7 @@ $("painting").addEventListener("pointerup", (e) => {
 $("dots").addEventListener("click", () => {
   S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted);
   S.voice?.mic.getAudioTracks().forEach((t) => (t.enabled = !S.muted));
-  if (S.muted) S.voice?.stop("muted"); flash(S.muted ? "Not listening. Tap the dots to turn her ears back on." : "Listening again.");
+  if (S.muted) S.voice?.stop("muted"); flash(S.muted ? pr("Not listening. Tap the dots to turn {his} ears back on.") : "Listening again.");
 });
 
 // The installed characters are listed in characters/index.json (the client cannot list folders).
@@ -198,6 +213,7 @@ function fillCharacterList() {
 }
 
 function openSettings() {
+  applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
   $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
@@ -205,13 +221,13 @@ function openSettings() {
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
     ["alloy", "male"], ["ash", "male"], ["cedar", "male"], ["echo", "male"], ["verse", "male"]];
-  $("set-voice").innerHTML = VOICES.map(([v, d]) => `<option value="${v}">${v}: ${d}${v === (character.meta.voice || "marin") ? " (her default)" : ""}</option>`).join("");
+  $("set-voice").innerHTML = VOICES.map(([v, d]) => `<option value="${v}">${v}: ${d}${v === (character.meta.voice || "marin") ? pr(" ({his} default)") : ""}</option>`).join("");
   $("set-voice").value = config.voice || character.meta.voice || "marin";
   const outfits = character.meta.outfits || [];
   $("set-outfit").innerHTML = outfits.map((o) => `<option value="${o.id}"></option>`).join("") + (outfits.length > 1 ? `<option value="daily">A different one each day</option>` : "");
   [...$("set-outfit").options].forEach((op, i) => { if (outfits[i]) op.textContent = outfits[i].name; });
   $("set-outfit").disabled = outfits.length < 2; $("set-outfit").value = character.outfitChoice && [...$("set-outfit").options].some((o) => o.value === character.outfitChoice) ? character.outfitChoice : character.outfit?.id || "";
-  $("rig-info").textContent = character.rig ? `Face: ${character.rigSource}.` : "Face: not marked yet, so she is guessing where her eyes are.";
+  $("rig-info").textContent = character.rig ? `Face: ${character.rigSource}.` : pr("Face: not marked yet, so {she} {is} guessing where {his} eyes are.");
   $("usage").textContent = "";
   const people = Object.values(memory.mem.people);
   $("people").innerHTML = people.length ? "" : "<i>Nobody yet. Walk up and introduce yourself.</i>";
@@ -223,7 +239,7 @@ function openSettings() {
     $("people").appendChild(row);
   }
   $("usage").textContent = `Talk time today: ${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes. Diary pages: ${memory.mem.diary.length}. Thinking model: ${S.health.llm || "?"} at ${S.health.llmHost || "?"}. Backup: ${S.health.backup ? "on" : "off"}.`;
-  $("sheet").textContent = memory.mem.sheet || "Nothing yet. This fills in after her first nightly tidy.";
+  $("sheet").textContent = memory.mem.sheet || pr("Nothing yet. This fills in after {his} first nightly tidy.");
   $("diary").textContent = memory.mem.diary.slice(-6).reverse().map((d) => `${new Date(d.t).toLocaleDateString()} with ${d.who.join(", ") || "someone"}: ${d.text}`).join("\n") || "No conversations yet.";
 }
 $("set-save").onclick = () => {
@@ -235,7 +251,7 @@ $("set-save").onclick = () => {
   const names = $("set-names").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
-  applyCharacter(m);
+  applyCharacter(m); applyPronouns();
   saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
@@ -245,15 +261,15 @@ function applyDebugCam() { $("debugcam").hidden = !config.debugCam; if (S.vision
 function applyCamera() { if (S.vision) S.vision.setRotate(config.camRotate, config.camFlip, config.camCenter); }
 $("set-camcenter").onclick = () => {
   const c = S.vision?.centerOnMe();
-  if (c == null) { $("camcenter-msg").textContent = "I can't see your face. Step in front of her and try again."; return; }
-  saveConfig({ camCenter: c }); $("camcenter-msg").textContent = `Done. Straight ahead is now ${c.toFixed(2)} in her camera.`;
+  if (c == null) { $("camcenter-msg").textContent = pr("I can't see your face. Step in front of {her} and try again."); return; }
+  saveConfig({ camCenter: c }); $("camcenter-msg").textContent = pr(`Done. Straight ahead is now ${c.toFixed(2)} in {his} camera.`);
 };
 $("set-camreset").onclick = () => { S.vision?.forgetAutoRotation(); $("set-camrot").value = "auto"; };
 
 // ---- Silent demo: loops through every glance, mood, mouth shape and outfit. No mic, camera or talking.
 // Settings > "Silent demo", or press D. Tap the painting (or press D again) to stop.
 const DEMO = [
-  ["Glancing left", 1.6, { gaze: [-1, 0] }], ["Glancing right", 1.6, { gaze: [1, 0] }], ["Rolling her eyes", 1.8, { mood: "exasperated", gaze: [0, 0] }],
+  ["Glancing left", 1.6, { gaze: [-1, 0] }], ["Glancing right", 1.6, { gaze: [1, 0] }], [pr("Rolling {his} eyes"), 1.8, { mood: "exasperated", gaze: [0, 0] }],
   ["Blinking", 1.4, { mood: "neutral", blink: true }],
   ["Amused", 2, { mood: "amused" }], ["Surprised", 2, { mood: "surprised" }], ["Skeptical", 2, { mood: "skeptical" }],
   ["Stern", 2, { mood: "stern" }], ["Sleepy", 2, { mood: "sleepy" }], ["Warm", 1.6, { mood: "warm" }],
@@ -358,7 +374,7 @@ $("mark").addEventListener("pointerup", (e) => {
   saveRig(character.id, rig, character.meta); character.rig = rig; character.rigSource = "marked on this tablet";
   portrait.setImage(character.image, rig, character.extras);
   log("rig for", character.id, JSON.stringify(rig));
-  flash("Face marked. Watch her blink and talk. If it looks off, mark it again.");
+  flash(pr("Face marked. Watch {her} blink and talk. If it looks off, mark it again."));
   portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("neutral"), 1200);
 });
 $("set-mark").onclick = startMarking;
