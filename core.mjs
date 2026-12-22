@@ -9,6 +9,8 @@ export const TOOLS = [
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
   { type: "function", name: "set_expression", description: "Change your painted expression to match the moment.",
     parameters: { type: "object", properties: { mood: { type: "string", enum: ["neutral", "amused", "surprised", "skeptical", "warm", "sleepy", "stern", "exasperated"] } }, required: ["mood"] } },
+  { type: "function", name: "look_up", description: "Look something up on the web: anything current or public that you cannot know yourself, such as sports scores and schedules, news, opening hours, prices, film times, facts about the world since your youth. Call it on your own whenever someone asks about such things; anyone in the household may use it. Before calling, say one short in-character line such as 'Let me consult the morning papers.' Then pass the answer on briefly in your own voice. Not for personal matters (calendars, plans, messages).",
+    parameters: { type: "object", properties: { query: { type: "string", description: "what to find out, as a full question, with names and places spelled out (e.g. 'Philadelphia Eagles game score today')" } }, required: ["query"] } },
   { type: "function", name: "set_volume", description: "Change how loudly you speak when someone asks you to speak up or be quieter. level is 5 to 100 (percent of the frame's full volume).",
     parameters: { type: "object", properties: { level: { type: "number" } }, required: ["level"] } },
   { type: "function", name: "note_to_self", description: "Record a small change in your own character: an opinion formed, a running joke, a habit. This is how you grow over time.",
@@ -17,10 +19,40 @@ export const TOOLS = [
     parameters: { type: "object", properties: {} } },
 ];
 
+// Web lookups for the look_up tool: OpenAI's hosted web search (Responses API), answered in a couple of spoken
+// sentences. SEARCH_MODEL picks the model; if one is refused (retired, not on this account) the next is tried.
+const SEARCH_MODELS = (env) => [env.SEARCH_MODEL, "gpt-4.1-mini", "gpt-5-mini", "gpt-4o-mini"].filter((m, i, a) => m && a.indexOf(m) === i);
+export const spokenText = (data) => {
+  const parts = [];
+  for (const item of data?.output || []) if (item.type === "message") for (const c of item.content || []) if (c.type === "output_text" && c.text) parts.push(c.text);
+  return parts.join(" ").replace(/\(\[[^\]]*\]\([^)]*\)\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/[*_#`]/g, "")
+    .replace(/(?:^|\s)(?:see|visit|check)\s+(?:for more(?: information| details)?|here)?\s*\./gi, "").replace(/\s+([.,!?;:])/g, "$1").replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+};
+async function webLookup(env, query, timezone) {
+  const key = env.OPENAI_API_KEY;
+  if (!key) return { ok: false, error: "no OpenAI key on the server" };
+  const now = new Date().toLocaleString("en-US", { timeZone: timezone || "America/New_York", dateStyle: "full", timeStyle: "short" });
+  const tool = { type: "web_search", user_location: { type: "approximate", country: "US", ...(timezone ? { timezone } : {}) } };
+  let last = "";
+  for (const model of SEARCH_MODELS(env)) {
+    try {
+      const r = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(25e3),
+        body: JSON.stringify({ model, tools: [tool], tool_choice: "required", max_output_tokens: 300, ...(/^gpt-5|^o\d/.test(model) ? { reasoning: { effort: "low" } } : {}),
+          instructions: `It is ${now}. Search the web and answer the question in at most three short sentences that will be read aloud: plain words, no links, no lists, no citations. Give the specific facts (scores, times, names, dates). If it hasn't happened yet or you can't find it, say so plainly.`,
+          input: query }) });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) { const answer = spokenText(data).slice(0, 1200); if (answer) return { ok: true, answer }; last = "no answer found"; continue; }
+      last = data?.error?.message || `search said ${r.status}`;
+      if (![400, 403, 404].includes(r.status)) break;           // a model the account can't use: try the next; otherwise stop
+    } catch (e) { last = e.name === "TimeoutError" ? "the search took too long" : String(e.message || e); break; }
+  }
+  return { ok: false, error: last.slice(0, 200) };
+}
+
 // Only offered when the server has a Muse bridge set up (MUSE_BRIDGES secret). The app decides who may use it from
 // the face in front of her, so the kids can't ask someone else's Muse anything.
 export const MUSE_TOOL = { type: "function", name: "ask_muse",
-  description: "Ask the household's Muse assistant. Call it on your own, without being told to, whenever someone asks something you cannot answer from what you already know: schedules and times (practices, appointments, pickups), the calendar, plans, reminders, messages, the weather, the news, facts. They never need to say the word Muse. If you already know the answer from your notes, just answer. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking (by face, or by voice when nobody it knows is in view) and may refuse; if it refuses, decline graciously and never guess the answer.",
+  description: "Ask the household's Muse assistant. Call it on your own, without being told to, whenever someone asks something you cannot answer from what you already know: the person's own schedules and times (practices, appointments, pickups), their calendar, plans, reminders, messages. For public things (scores, news, opening hours) use look_up instead. They never need to say the word Muse. If you already know the answer from your notes, just answer. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking (by face, or by voice when nobody it knows is in view) and may refuse; if it refuses, decline graciously and never guess the answer.",
   parameters: { type: "object", properties: { question: { type: "string", description: "the question, written out in full as the person would ask Muse" } }, required: ["question"] } };
 function museBridges(env) { try { const b = JSON.parse(env.MUSE_BRIDGES || "{}"); return b && typeof b === "object" ? b : {}; } catch { return {}; } }
 // Muse is offered only when the server has a bridge AND the frame's own Muse switch is on (body.muse === true).
@@ -103,6 +135,12 @@ export async function handleApi(request, env) {
     if (!env.STORE) return json({ error: "no backup storage configured" }, 501);
     if (request.method === "GET") { const v = await env.STORE.get(); return v ? new Response(v, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : json({ empty: true }); }
     if (request.method === "PUT") { const text = await request.text(); if (text.length > 4e6) return json({ error: "too large" }, 413); try { JSON.parse(text); } catch { return json({ error: "not valid JSON" }, 400); } await env.STORE.put(text); return json({ ok: true, bytes: text.length }); }
+  }
+  if (url.pathname === "/api/lookup" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const query = String(body.query || "").slice(0, 400).trim();
+    if (!query) return json({ ok: false, error: "no question" }, 400);
+    return json(await webLookup(env, query, String(body.timezone || "").slice(0, 60)));
   }
   if (url.pathname === "/api/muse" && request.method === "POST") {
     const body = await request.json().catch(() => ({}));
