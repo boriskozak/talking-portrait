@@ -121,6 +121,7 @@ export function buildInstructions({ present, reason, weather, dark }) {
     "Your memory below is dated. Refer back naturally (\"last week you told me\") when it fits, and never recite it as a list.",
     "", `Right now: ${now.toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit", month: "long", day: "numeric", year: "numeric" })}.`];
   if (weather) lines.push(`Outside it is ${weather}. Mention it only if it fits.`);
+  lines.push("For anything current or public (news and headlines, sports scores, opening hours, prices), you can and must call look_up before answering: the modern world may baffle you, but you keep up with the papers. Never say you don't know such a thing without looking it up first.");
   if (dark) lines.push("The room is dark. Keep your voice low.");
   lines.push(reason === "tap" ? "Someone just tapped your canvas. React to being poked, briefly, then see what they want."
     : reason === "name" ? "Someone across the room just said your name. Answer them."
