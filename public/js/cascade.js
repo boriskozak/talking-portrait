@@ -63,7 +63,7 @@ export class Cascade {
     this.messages.push({ role: "user", content: userText });
     try {
       for (let round = 0; round < 4; round++) {
-        const r = await fetch("api/chat", { method: "POST", headers: this.headers(), body: JSON.stringify({ messages: this.messages, tools: true }) });
+        const r = await fetch("api/chat", { method: "POST", headers: this.headers(), body: JSON.stringify({ messages: this.messages, tools: true, muse: !!config.museOn }) });
         const data = await r.json(); if (!r.ok) throw new Error(data.error || "thinking failed");
         if (this.session !== session) return;
         const msg = data.message; this.messages.push(msg);

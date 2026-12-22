@@ -59,6 +59,7 @@ function museAccess() {
 async function askMuse({ question }) {
   const v = S.vision, seen = v?.main && Date.now() - v.main.at < 4000 ? v.name : null;
   const key = seen ? museAccess()[seen.toLowerCase()] : null;
+  if (!config.museOn) return "REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult Muse right now, and answer only from what you already know.";
   if (!seen) return "REFUSED: you cannot see a face you recognize right now. Say, in character, that you can only consult Muse for the master or the lady of the house while you can see them, and ask them to step in front of you. Do not guess an answer.";
   if (!key) return `REFUSED: ${seen} is not allowed to use Muse. Decline graciously in character without saying why in detail, and do not guess or hint at the answer. Do not offer to ask anyone else.`;
   const others = (v.count || 1) > 1;
@@ -240,7 +241,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
@@ -276,7 +277,7 @@ $("set-save").onclick = () => {
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
-  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), museOn: $("set-museon").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };

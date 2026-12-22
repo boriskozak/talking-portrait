@@ -21,7 +21,8 @@ export const MUSE_TOOL = { type: "function", name: "ask_muse",
   description: "Ask the household's Muse assistant. Call it on your own, without being told to, whenever someone asks something you cannot answer from what you already know: schedules and times (practices, appointments, pickups), the calendar, plans, reminders, messages, the weather, the news, facts. They never need to say the word Muse. If you already know the answer from your notes, just answer. Before calling, say one short line such as 'One moment, I shall send word.' The app checks who is asking from their face and may refuse; if it refuses, decline graciously and never guess the answer.",
   parameters: { type: "object", properties: { question: { type: "string", description: "the question, written out in full as the person would ask Muse" } }, required: ["question"] } };
 function museBridges(env) { try { const b = JSON.parse(env.MUSE_BRIDGES || "{}"); return b && typeof b === "object" ? b : {}; } catch { return {}; } }
-const toolsFor = (env) => (Object.keys(museBridges(env)).length ? [...TOOLS, MUSE_TOOL] : TOOLS);
+// Muse is offered only when the server has a bridge AND the frame's own Muse switch is on (body.muse === true).
+const toolsFor = (env, body = {}) => (body.muse === true && Object.keys(museBridges(env)).length ? [...TOOLS, MUSE_TOOL] : TOOLS);
 
 const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
 const pickVoice = (env, v) => (VOICES.includes(v) ? v : env.VOICE || "marin");
@@ -41,7 +42,7 @@ export function sessionConfig(env, body) {
       },
       output: { voice: pickVoice(env, body.voice) },
     },
-    tools: toolsFor(env),
+    tools: toolsFor(env, body),
     tool_choice: "auto",
   };
 }
@@ -53,7 +54,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 const llm = (env) => ({ base: (env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.LLM_API_KEY || env.OPENAI_API_KEY, model: env.LLM_MODEL || "gpt-6-luna" });
 const stt = (env) => ({ base: (env.STT_BASE_URL || env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.STT_API_KEY || env.LLM_API_KEY || env.OPENAI_API_KEY, model: env.STT_MODEL || "gpt-4o-mini-transcribe" });
 const tts = (env) => ({ base: (env.TTS_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""), key: env.TTS_API_KEY || env.OPENAI_API_KEY, model: env.TTS_MODEL || "", voice: env.TTS_VOICE || env.VOICE || "marin" });
-const chatTools = (env) => toolsFor(env).map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
+const chatTools = (env, body) => toolsFor(env, body).map(({ name, description, parameters }) => ({ type: "function", function: { name, description, parameters } }));
 
 export async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -64,7 +65,7 @@ export async function handleApi(request, env) {
     const L = llm(env); if (!L.key) return json({ error: "no LLM key set on the server" }, 500);
     const body = await request.json().catch(() => ({}));
     const payload = { model: L.model, messages: (body.messages || []).slice(-80) };
-    if (body.tools) { payload.tools = chatTools(env); payload.tool_choice = "auto"; }
+    if (body.tools) { payload.tools = chatTools(env, body); payload.tool_choice = "auto"; }
     if (body.json) payload.response_format = { type: "json_object" };
     const r = await fetch(`${L.base}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${L.key}`, "content-type": "application/json" }, body: JSON.stringify(payload) });
     const data = await r.json().catch(() => ({}));
