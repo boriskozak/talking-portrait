@@ -93,7 +93,22 @@ async function askMuse({ question }) {
   finally { clearInterval(keepAlive); }
 }
 
+// ---- web lookups (scores, news, hours): for everyone, done by the server with OpenAI's web search
+async function lookUp({ query }) {
+  const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);
+  try {
+    const r = await fetch("api/lookup", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" },
+      body: JSON.stringify({ query: String(query || "").slice(0, 400), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+    const d = await r.json().catch(() => ({}));
+    log("look up:", query, d.ok ? "ok" : d.error);
+    if (!d.ok) return `FAILED: the lookup didn't work (${d.error || r.status}). Say briefly, in character, that the papers have nothing on it just now. Don't guess.`;
+    return `FOUND ON THE WEB just now: ${d.answer}\n\nPass this on briefly in your own voice and manner. Don't mention websites.`;
+  } catch (e) { return "FAILED: the lookup didn't work. Say so briefly in character. Don't guess."; }
+  finally { clearInterval(keepAlive); }
+}
+
 const tools = {
+  look_up: (args) => lookUp(args),
   remember_fact: ({ person, fact }) => memory.rememberFact(person, fact),
   learn_face: ({ name }) => { S.who.add(name); return S.vision?.learn(name) ?? "the camera is off"; },
   ask_muse: (args) => askMuse(args),
@@ -436,8 +451,16 @@ $("set-export").onclick = () => { const a = document.createElement("a"); a.href 
 $("set-wipe").onclick = () => { if (confirm("Erase every face and memory?")) { memory.wipeMemory(); openSettings(); } };
 // ---- volume: software only (the hardware buttons are sealed in the frame). Her voice plays through the <audio>
 // element (OpenAI voice) or a gain node (pipeline voice); the mouth reads the sound before the volume, so it doesn't shrink.
+// In Fully Kiosk with its JavaScript interface on, set the tablet's real volume instead: on Android a live voice call
+// (which is what her voice is) plays on the "call" audio stream, which the page's own volume may not touch.
 function applyVolume(v = (config.volume ?? 100) / 100) {
-  $("voice").volume = Math.min(1, Math.max(0, v)); S.voice?.setVolume?.(v);
+  v = Math.min(1, Math.max(0, v));
+  const fully = window.fully;
+  if (fully?.setAudioVolume) {
+    try { for (const stream of [0, 3]) fully.setAudioVolume(Math.round(v * 100), stream); $("voice").volume = 1; S.voice?.setVolume?.(1); return "tablet"; }   // 0 = call, 3 = media
+    catch (e) { log("Fully volume failed:", e.message); }
+  }
+  $("voice").volume = v; S.voice?.setVolume?.(v); return "page";
 }
 $("set-volume").oninput = () => { $("volume-val").textContent = `${$("set-volume").value}%`; applyVolume(+$("set-volume").value / 100); };
 // ---- voice unlock: record a voiceprint (about 25 seconds of reading out loud)
