@@ -55,6 +55,6 @@ cat <<EOF
 
 All done on the Pi. Two things left:
   1. Finish pairing in the Muse app if you haven't (pairing stays open for 10 minutes; 'sudo musegadget pair' reopens it).
-  2. On your Mac, send the bridge's address and secret to Cloudflare without copying anything by hand:
+  2. On your computer, send the bridge's address and secret to Cloudflare without copying anything by hand:
        ssh $(hostname).local muse-bridge-config boris | npx wrangler secret put MUSE_BRIDGES --name talking-portrait
 EOF
