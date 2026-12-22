@@ -50,7 +50,7 @@ async function webLookup(env, query, timezone) {
   // that can't use the Responses API may still get an answer here.
   for (const model of [env.SEARCH_CHAT_MODEL, "gpt-5-search-api", "gpt-4o-mini-search-preview"].filter((m, i, a) => m && a.indexOf(m) === i)) {
     try {
-      const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(25e3),
+      const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(45e3),
         body: JSON.stringify({ model, web_search_options: { user_location: { type: "approximate", approximate: { country: "US", ...(timezone ? { timezone } : {}) } } },
           messages: [{ role: "system", content: `It is ${now}. Answer in at most three short sentences that will be read aloud: plain words, no links, no lists, no citations. Give the specific facts. If you can't find it, say so plainly.` }, { role: "user", content: query }] }) });
       const data = await r.json().catch(() => ({}));
