@@ -33,20 +33,20 @@ async function webLookup(env, query, timezone) {
   if (!key) return { ok: false, error: "no OpenAI key on the server" };
   const now = new Date().toLocaleString("en-US", { timeZone: timezone || "America/New_York", dateStyle: "full", timeStyle: "short" });
   const tool = { type: "web_search", user_location: { type: "approximate", country: "US", ...(timezone ? { timezone } : {}) } };
-  let last = "";
+  let last = ""; const tried = [];
   for (const model of SEARCH_MODELS(env)) {
     try {
       const r = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(25e3),
-        body: JSON.stringify({ model, tools: [tool], tool_choice: "required", max_output_tokens: 300, ...(/^gpt-5|^o\d/.test(model) ? { reasoning: { effort: "low" } } : {}),
+        body: JSON.stringify({ model, tools: [tool], tool_choice: "required", max_output_tokens: 1200, ...(/^gpt-5|^o\d/.test(model) ? { reasoning: { effort: "low" } } : {}),
           instructions: `It is ${now}. Search the web and answer the question in at most three short sentences that will be read aloud: plain words, no links, no lists, no citations. Give the specific facts (scores, times, names, dates). If it hasn't happened yet or you can't find it, say so plainly.`,
           input: query }) });
       const data = await r.json().catch(() => ({}));
-      if (r.ok) { const answer = spokenText(data).slice(0, 1200); if (answer) return { ok: true, answer }; last = "no answer found"; continue; }
-      last = data?.error?.message || `search said ${r.status}`;
+      if (r.ok) { const answer = spokenText(data).slice(0, 1200); if (answer) return { ok: true, answer, model }; last = `${model}: no answer (${data.status || "?"}${data.incomplete_details?.reason ? ", " + data.incomplete_details.reason : ""})`; tried.push(last); continue; }
+      last = `${model}: ${data?.error?.message || "search said " + r.status}`; tried.push(last);
       if (![400, 403, 404].includes(r.status)) break;           // a model the account can't use: try the next; otherwise stop
-    } catch (e) { last = e.name === "TimeoutError" ? "the search took too long" : String(e.message || e); break; }
+    } catch (e) { last = `${model}: ${e.name === "TimeoutError" ? "the search took too long" : String(e.message || e)}`; tried.push(last); break; }
   }
-  return { ok: false, error: last.slice(0, 200) };
+  return { ok: false, error: last.slice(0, 300), tried: tried.map((t) => t.slice(0, 300)) };
 }
 
 // Only offered when the server has a Muse bridge set up (MUSE_BRIDGES secret). The app decides who may use it from
