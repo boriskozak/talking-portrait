@@ -43,8 +43,22 @@ async function webLookup(env, query, timezone) {
       const data = await r.json().catch(() => ({}));
       if (r.ok) { const answer = spokenText(data).slice(0, 1200); if (answer) return { ok: true, answer, model }; last = `${model}: no answer (${data.status || "?"}${data.incomplete_details?.reason ? ", " + data.incomplete_details.reason : ""})`; tried.push(last); continue; }
       last = `${model}: ${data?.error?.message || "search said " + r.status}`; tried.push(last);
-      if (![400, 403, 404].includes(r.status)) break;           // a model the account can't use: try the next; otherwise stop
+      if (r.status === 401 || /insufficient permissions|missing scopes/i.test(last) || ![400, 403, 404].includes(r.status)) break;   // a model the account can't use: try the next; a key problem: stop
     } catch (e) { last = `${model}: ${e.name === "TimeoutError" ? "the search took too long" : String(e.message || e)}`; tried.push(last); break; }
+  }
+  // Fallback: Chat Completions search models (always search). Different endpoint, different key permission, so a key
+  // that can't use the Responses API may still get an answer here.
+  for (const model of [env.SEARCH_CHAT_MODEL, "gpt-5-search-api", "gpt-4o-mini-search-preview"].filter((m, i, a) => m && a.indexOf(m) === i)) {
+    try {
+      const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, signal: AbortSignal.timeout(25e3),
+        body: JSON.stringify({ model, web_search_options: { user_location: { type: "approximate", approximate: { country: "US", ...(timezone ? { timezone } : {}) } } },
+          messages: [{ role: "system", content: `It is ${now}. Answer in at most three short sentences that will be read aloud: plain words, no links, no lists, no citations. Give the specific facts. If you can't find it, say so plainly.` }, { role: "user", content: query }] }) });
+      const data = await r.json().catch(() => ({}));
+      const text = data?.choices?.[0]?.message?.content;
+      if (r.ok && text) { const answer = spokenText({ output: [{ type: "message", content: [{ type: "output_text", text }] }] }).slice(0, 1200); if (answer) return { ok: true, answer, model }; }
+      tried.push(`${model}: ${data?.error?.message || (r.ok ? "no answer" : "search said " + r.status)}`);
+      if (r.ok || ![400, 403, 404].includes(r.status)) break;
+    } catch (e) { tried.push(`${model}: ${e.name === "TimeoutError" ? "the search took too long" : String(e.message || e)}`); break; }
   }
   return { ok: false, error: last.slice(0, 300), tried: tried.map((t) => t.slice(0, 300)) };
 }
