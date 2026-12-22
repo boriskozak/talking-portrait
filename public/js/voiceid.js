@@ -125,7 +125,8 @@ export async function identify(samples, voices) {
   const [best, second] = scores;
   if (!best) return { key: null, why: "no voices enrolled" };
   const ok = best[1] >= THRESHOLD && (!second || best[1] - second[1] >= 0.08);
-  return { key: ok ? best[0] : null, score: best[1], second: second?.[1] ?? null, why: ok ? "match" : "no match", seconds: speech.length / RATE };
+  return { key: ok ? best[0] : null, score: best[1], second: second?.[1] ?? null, why: ok ? "match" : "no match", seconds: speech.length / RATE,
+    close: !ok && best[1] >= THRESHOLD && second && second[1] >= THRESHOLD ? [best[0], second[0]] : null };   // two known voices both match
 }
 
 // Resample whatever the microphone gives (usually 48 kHz) to 16 kHz.

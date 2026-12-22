@@ -51,7 +51,7 @@ async function refreshWeather() {
   } catch { /* weather is a nicety */ }
 }
 
-// ---- Muse: only for the people listed in settings, and only while she can see their face
+// ---- Muse: only for the people listed in settings (first listed has priority), known by face or, failing that, voice
 function museAccess() {
   const map = {};
   for (const part of String(config.museAccess || "").split(",")) { const [n, k] = part.split("=").map((x) => x && x.trim()); if (n && k) map[n.toLowerCase()] = k.toLowerCase(); }
@@ -67,7 +67,10 @@ async function whoIsAsking() {
   const { samples, rate } = S.tape.lastUtterance();
   const r = await voiceid.identify(await voiceid.to16k(samples, rate), voices);
   log("voice check:", r.why, r.key || "", r.score != null ? r.score.toFixed(2) : "", (r.seconds || 0).toFixed(1) + "s");
-  return { who: r.key ? memory.voiceName(r.key) : null, how: "voice", why: r.why, others: (v?.count || 0) > 0 };
+  let key = r.key;
+  // Two allowed voices both match (they can sound alike): the one listed first in "Who may ask Muse" goes first.
+  if (!key && r.close) { const order = Object.keys(museAccess()); key = r.close.map((k) => [k, order.indexOf(memory.voiceName(k).toLowerCase())]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0]?.[0] || null; }
+  return { who: key ? memory.voiceName(key) : null, how: "voice", why: key ? "match" : r.why, others: (v?.count || 0) > 0 };
 }
 async function askMuse({ question }) {
   if (!config.museOn) return "REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult Muse right now, and answer only from what you already know.";

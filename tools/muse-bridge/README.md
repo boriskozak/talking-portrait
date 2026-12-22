@@ -55,8 +55,26 @@ Muse runs commands on the Pi as the account you set up. If that account can use 
 Raspberry Pi OS), so can Muse. That's handy ("Muse, install Pi-hole on the Pi") and fine for a box that only
 does this; make a separate account without sudo if you'd rather Muse couldn't.
 
-Adding Hillary later: a second Pi paired to her Muse, run `pi-setup.sh` there, and merge its entry into the same `MUSE_BRIDGES` value: `{"boris": {...}, "hillary": {...}}`. Then set
-`Boris=boris, Hillary=hillary` in her settings.
+## A second Muse on the same Pi (for example Hillary's)
+
+One Pi can carry two gadgets, one per Muse. Yours stays as it is; on the Pi:
+
+```
+sudo bash talking-portrait/tools/muse-bridge/add-gadget.sh hillary
+```
+
+It runs a second copy of Meta's gadget service with its own folder, identity and socket (Meta's software reads
+both from `MUSEGADGET_STATE_DIR` and `MUSEGADGET_SOCKET`), adds a `/hillary/ask` door to the bridge with its own
+secret, and opens pairing: Hillary picks the new MuseGadget in the Muse app on her phone. It reuses your maker SDK
+token; `add-gadget.sh hillary --token` asks for a different one. Then resend both entries from your computer:
+
+```
+ssh YOURNAME@ruby-muse.local muse-bridge-config | npx wrangler secret put MUSE_BRIDGES --name talking-portrait
+```
+
+and set "Who may ask Muse" to `Hillary=hillary, Boris=boris`. The order is the priority: if both voices match a
+question equally, the one listed first gets it. Meta documents one gadget per machine, so this is unofficial; it
+was tested with two of Meta's real gadget services and their test Muse, each secret opening only its own door.
 
 ## Voice unlock (optional)
 
