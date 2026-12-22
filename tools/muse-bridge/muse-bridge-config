@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Prints the MUSE_BRIDGES value for Cloudflare, and nothing else, so it can be piped straight into wrangler:
+#   ssh <pi>.local muse-bridge-config | npx wrangler secret put MUSE_BRIDGES --name talking-portrait
+# The first gadget is listed as "boris" unless you name it: muse-bridge-config dad
+# Extra gadgets added with add-gadget.sh are listed under their own names.
+set -euo pipefail
+FIRST="${1:-boris}"
+[[ "$FIRST" =~ ^[a-z0-9_-]+$ ]] || { echo "Use a short lowercase name, like boris" >&2; exit 1; }
+SECRET_FILE="${MUSE_BRIDGE_SECRET_FILE:-/etc/muse-bridge/secret}"
+GADGETS_DIR="${MUSE_BRIDGE_GADGETS_DIR:-$(dirname "$SECRET_FILE")/gadgets}"
+[ -r "$SECRET_FILE" ] || { echo "Can't read $SECRET_FILE. Run this as the account that runs the bridge, or run setup.sh first." >&2; exit 1; }
+HOST="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
+[ -n "$HOST" ] || { echo "Tailscale isn't signed in. Run: sudo tailscale up" >&2; exit 1; }
+FIRST="$FIRST" HOST="$HOST" SECRET_FILE="$SECRET_FILE" GADGETS_DIR="$GADGETS_DIR" python3 -c '
+import glob, json, os
+url = "https://" + os.environ["HOST"]
+out = {os.environ["FIRST"]: {"url": url, "secret": open(os.environ["SECRET_FILE"]).read().strip()}}
+for path in sorted(glob.glob(os.path.join(os.environ["GADGETS_DIR"], "*.json"))):
+    name = os.path.basename(path)[:-5]
+    if name in out: raise SystemExit("two gadgets named " + name)
+    out[name] = {"url": url + "/" + name, "secret": json.load(open(path))["secret"]}
+print(json.dumps(out))'

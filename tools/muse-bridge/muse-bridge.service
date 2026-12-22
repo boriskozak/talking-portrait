@@ -1,0 +1,15 @@
+[Unit]
+Description=Muse bridge for the talking portrait
+After=network-online.target musegadget.service
+Wants=network-online.target
+
+[Service]
+User=__USER__
+ExecStart=/usr/bin/python3 /opt/muse-bridge/muse_bridge.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
