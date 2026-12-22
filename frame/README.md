@@ -1,115 +1,94 @@
-# Talking portrait frame (Galaxy Tab A8 10.5, portrait), snap-together version
+# Lady Ruby — gilded leaf frame
 
-A classic moulded picture frame for a Samsung Galaxy Tab A8 10.5 (SM-X200) hung tall on the wall. From the front you see a gilded style moulding (rounded outer edge, a deep half-round groove, a thin reed, and a 45 degree slope with a small bead running down to the picture). The window shows only the lit part of the screen and hides the black bezel.
+Current lightweight design for the **Samsung Galaxy Tab A8 10.5 (SM-X200)** in portrait orientation. Updated December 22, 2026 from the saved packages used during this build.
 
-<p align="center"><img src="previews/front_assembled.jpg" width="300" alt="Front"> <img src="previews/exploded.jpg" width="440" alt="Exploded"></p>
+Four gold decorative rails, two lightweight carriers, two removable ribbed backs, and 16 solid press-fit ornament keys. Carriers join with dovetails and shallow catches; backs clip on. Frame assembly needs no screws or glue. Wall anchors are separate.
 
-It is 4 printed pieces that snap together. No screws, no glue, no loose pins or keys:
+![Assembly steps](previews/Ruby-Assembly-Steps.jpg)
 
-- The two frame halves slide together on built-in dovetails and click shut with a small latch on each side.
-- Two vented back panels clip into the frame with snap hooks and hold the tablet in place.
+## Files and print order
 
-Finished size: 207.5 mm wide, 292.4 mm tall, 24.2 mm deep. The window is 139.5 x 224.4 mm, so it covers 1 mm of the picture on every side. The seam between the halves is 20 mm below the middle, away from the camera. The panels split 40 mm above the middle, so the lower panel spans the seam and locks it.
+| Part | Quantity | Files | Printer / nozzle |
+| --- | --- | --- | --- |
+| Leaf end rails | 2 | [end_leaf.stl.zip](out/end_leaf.stl.zip) | P1S / 0.2 mm |
+| Side ornaments | 1 camera, 1 plain | [02 side ornaments](prints/p1s-0.2/02-Side-Ornaments-0.2.3mf) | P1S / 0.2 mm |
+| Ornament keys | 16 + 4 spare | [05 keys](prints/p1s-0.2/05-Keys-0.2.3mf) | P1S / 0.2 mm |
+| Upper carrier | 1 | [03 upper carrier](prints/p1s-0.6-silk/03-Light-Upper-Frame.3mf) | P1S / 0.6 mm |
+| Lower carrier | 1 | [04 lower carrier](prints/p1s-0.6-silk/04-Light-Lower-Frame.3mf) | P1S / 0.6 mm |
+| Back panels | 1 upper, 1 lower | [K1C STLs and instructions](prints/k1c-0.4/) | K1C / 0.4 mm |
+| Backs, alternative printer | 1 upper, 1 lower | [plain/Hyper PLA projects](prints/p1s-0.6-plain-pla/) | P1S / 0.6 mm |
 
-Files:
+Finish gold ornaments and keys first, then swap the P1S once to 0.6 mm for carriers. The K1C can print backs independently: **lower (07), then upper (06)**. Existing completed end rails remain compatible.
 
-- `frame.py` is the parametric source (CadQuery). All key sizes are named variables at the top. Run `python3 frame.py` to rebuild every STL. It also prints the bending strain of the latches and hooks.
-- `check.py` checks every STL is watertight and fits a 256 x 256 mm bed.
-- `render.py` makes the PNG previews in `previews/` (it uses the meshes in `previews/_asm/`).
+The end-rail STL is compressed losslessly because it exceeds the GitHub connector’s upload-request limit. All other production STLs are directly accessible.
 
-## Print the test piece first
+The recovered lightweight package omitted plate 01 because the end rails were already printing or complete. The unchanged STL is included in a ZIP for replacements (unzip before importing); the old configured plate-01 project is not included. Print it flat underside down, relief upward, using a suitable P1S 0.2 mm silk profile and inspect the slice.
 
-`out/snap_test.stl` is three small coupons cut straight from the real parts:
+Open Bambu 3MFs **as projects** to retain their settings. Select the actual printer, installed nozzle, plate and filament slot, then re-slice. These are editable projects, not ready-to-run G-code. K1C STLs are geometry only: apply the included settings in Creality Print's native K1C 0.4 mm profile. Never send P1S G-code to the K1C.
 
-1. a piece of the bottom half with the dovetail tenon, a latch, one hook slot and one leg socket;
-2. a piece of the top half with the matching dovetail socket and latch recess;
-3. a strip of the lower back panel with one snap hook.
+## Materials and settings
 
-Print it in the same filaments you will use for the real parts, then check:
+- Gold silk PLA for ornaments and carriers. The carrier side walls are visible from oblique angles.
+- Plain or Hyper PLA for backs. Black is discreet; blue is acceptable because backs face the wall, although color may show through openings or from extreme angles. PETG is not required for this plan.
+- Support each connection locally and press progressively. Silk is brittle: do not pull leaf tips or force a binding key or clip.
 
-- The dovetail slides together by hand and the latch clicks when the front faces are flush.
-- The hook snaps into its slot with a firm push, and comes back out when you lever the strip up.
+| Saved P1S project | Layer height | Notes |
+| --- | --- | --- |
+| Sides, 0.2 nozzle | 0.12 mm | Detail profile, 1.6 mm³/s flow cap |
+| Keys, 0.2 nozzle | 0.10 mm | Solid; four identical spares |
+| Gold carriers, 0.6 nozzle | 0.24 mm | 0.20 mm first layer; 220°C nozzle, 60°C textured PEI; 4 mm³/s cap |
+| Plain/Hyper PLA backs, 0.6 nozzle | 0.28 mm | 0.20 mm first layer; 220°C nozzle, 60°C bed; 18 mm³/s cap, verify for actual filament |
 
-If the dovetail is too tight, raise `DT_CLR` by 0.05 mm. If it rattles, lower it. If the latch will not click, raise `LATCH_CLR`. For the hook: too hard to push in, lower `HOOK_BARB` or raise `HOOK_CLR`; falls out, raise `HOOK_BARB`. Rebuild and reprint the test until it feels right.
+Saved first-layer wall/infill speeds are 20/30 mm/s. Supports are off. These settings are starting points, not guarantees for every spool. Older silk-back projects remain under `prints/p1s-0.6-silk/` as alternatives; plain PLA or K1C supersedes them for this build.
 
-## What to print
+Clean and dry the plate, avoid fingerprints, enable bed leveling and watch the first layer. Adhesion failures occurred during the build, including a lifted back-panel corner. Check cooled panels for flatness; do not force warped panels into the gold frame.
 
-| File | Size in mm (X x Y x Z) | Qty | Orientation on the bed | Material |
-|---|---|---|---|---|
-| `out/snap_test.stl` | 74.1 x 39.0 x 24.2 | 1 (first) | As exported (3 pieces) | Same as the real parts |
-| `out/frame_top.stl` | 207.5 x 166.2 x 24.2 | 1 | Front face down (as exported) | Silk gold PLA |
-| `out/frame_bottom.stl` | 207.5 x 133.2 x 24.2 | 1 | Front face down (as exported) | Silk gold PLA |
-| `out/back_panel_lower.stl` | 176.5 x 170.6 x 15.0 | 1 | Outside face down, hooks up (as exported) | Plain PLA or PETG |
-| `out/back_panel_upper.stl` | 176.5 x 90.6 x 15.0 | 1 | Outside face down, hooks up (as exported) | Plain PLA or PETG |
-| `out/kickstand_leg.stl` | 101.0 x 100.7 x 8.0 | 2 (optional) | Lying flat (as exported) | Any PLA |
+K1C back dimensions: **176.5 × 90.55 × 16 mm** upper; **176.5 × 170.55 × 16 mm** lower. Both fit a 220 mm bed with a 4 mm brim, one per plate. Suggested settings: 0.24 mm layers, 0.20 mm first layer, three walls, four top/bottom layers, 15% infill, supports off. Read [full K1C instructions](prints/k1c-0.4/PRINT-INSTRUCTIONS.txt).
 
-Every part fits the Bambu Lab P1 series 256 x 256 mm plate and prints without supports.
+Historical slice estimates are in [validation/historical](validation/historical/). They describe those saved slices, not remaining print time. Read the current estimate after slicing. K1C toolpaths have not been validated here.
 
-Which parts bend:
+## Assembly and tablet insertion
 
-- The back panels carry the flexing snap hooks, so print them in plain PLA or PETG, not silk PLA. Silk PLA has weak layer bonding and the hook arms bend across the layers.
-- The frame halves carry the two seam latches, and those are part of the silk gold frame. They are deliberately soft, at about 1 percent strain when they flex, so silk PLA is fine for them. If one ever cracks, the back panels still hold the halves together.
-- The panel hooks flex to about 1.2 percent.
+1. Remove brim remnants from mating surfaces. Join carriers with their dovetails and shallow catches; the seam is 20 mm below center. The mating motion is perpendicular to the portrait plane, not a long slide along the rail.
+2. Insert each ornament key's short end about **2.35 mm** into the ornament, leaving about **4 mm** for the carrier. Use six keys per end rail and two per side. Support around each socket. Side ornaments cover the carrier seam.
+3. Place the frame face down on a soft surface without loading leaf tips. Insert the tablet from the rear, screen toward the gold face, **camera on the right viewed from the front**, USB-C at the bottom. Pads must support the bezel while the lit screen stays clear of the frame.
+4. Fit the right-angle USB-C plug and route the cable through the bottom groove. Check camera, speakers, microphones and buttons against the actual tablet.
+5. Install **lower back first, then upper**, hooks and pressure springs toward the tablet. Press near each hook. Confirm tablet capture while supporting the assembly before hanging.
+6. Wall keyhole centers are 196.3 mm apart; 8.5 mm entry and 4.2 mm throat. After a 10 mm downward seating movement, screw shanks sit 62.2 mm below the top. Choose fixings for the wall and loaded weight.
 
-## Print settings
+For service, remove the frame from the wall, then release back hooks progressively using the pry slots. Leave trim attached for routine tablet access. To split carriers, remove the tablet, carefully release side ornaments, then release the catches.
 
-- Layer height 0.2 mm (0.16 mm gives a smoother moulding on the frame halves).
-- 3 walls, 4 top and bottom layers, 15% gyroid infill. Use 4 walls on the back panels so the hook arms are solid.
-- Supports off. The front face only uses flat strips that sit on the plate, 45 degree slopes, and grooves narrow enough to bridge. The dovetail runs straight up, with a 45 degree front end, and the hook barbs and undercuts are under 1 mm.
-- Use a smooth PEI or cool plate for the frame halves. The flat strips on the front are the bed side, so a smooth plate gives them a glossy gold finish.
-- Put the seam position on "Back" or "Aligned".
-- Keep elephant foot compensation on (about 0.1 to 0.15 mm) so the dovetail and latch keep their clearances near the plate.
+![Exploded assembly](previews/Ruby-Assembly-Exploded.jpg)
 
-## Hardware
+Illustration colors identify parts; the actual carriers are gold and backs may be plain colored PLA.
 
-- 2 wall screws with anchors: head 6.5 to 8 mm across, shank 4 mm or less.
-- A right angle (90 degree) USB-C cable whose plug turns toward the back of the tablet. The plug head must fit in a 34 mm wide x 15 mm deep pocket.
+## Antique finish
 
-## Assembly
+The current finish uses **NicPro N-014 Burnt Umber acrylic**. Test a failed print first. Brush a small amount of lightly thinned paint into deep leaf grooves and around bead bases, then immediately wipe raised surfaces with a barely damp cloth. Lift pooling with a clean damp brush. Keep leaf ridges and broad flat surfaces predominantly gold: soft shadows, not opaque brown stripes. Keep paint out of joints, tablet supports and optical openings. Dry before assembly.
 
-1. **Join the halves.** Lay the top half face down on a flat table. Hold the bottom half face down above it, with its two dovetail tenons over the two open sockets in the back of the top half. Push the bottom half straight down. It slides in from behind until both front faces sit flat on the table, and the two latches click. On the wall this means the bottom half slides in from behind and stops flush.
-2. **Fit the tablet.** Drop the tablet in screen down, USB-C port at the bottom. The front camera must line up with the round hole beside the window. Looking at the back, that is the left side bar.
-3. **Cable.** Plug in the right angle USB-C cable. The plug sits in the pocket below the tablet. Lay the cable in the groove that runs down to the bottom edge.
-4. **Clip the panels.** Put the lower back panel in its recess, hooks down, lined up with the slots in the ledge, and press around its edges until every hook clicks. Then do the upper panel. The bumps on the flexible tongues press the tablet gently forward.
-5. **Hang it.** Put two screws in the wall 192.3 mm apart, level, with the heads standing 4 to 5 mm off the wall. Put the heads into the round holes of the two keyholes and let the frame slide down 10 mm. When hung, the screws sit 111.2 mm below the top edge of the frame.
-6. **Shelf (optional).** Push the two legs into the angled sockets on the back of the lower half. The frame then leans back about 12 degrees.
+## Unmeasured fit and validation limits
 
-## Taking it apart
+Tablet: **246.8 × 161.9 × 6.9 mm**, assumed 10.2 mm bezel, 0.6 mm pocket clearance per side. Source retains 1 mm screen standoff and 1 mm window overlap.
 
-- **To get the tablet out,** take the frame off the wall and lay it face down. Each panel has a pry slot in the frame next to its edge, on the side away from the buttons. Put a flat screwdriver or a coin in the slot, slide the tip under the panel edge and lever up. The hooks have sloped catches, so they let go without breaking. Lift the panel out, then the tablet.
-- **To separate the halves** (rarely needed), remove both panels and the tablet first. With a small flat screwdriver, push each latch plate away from the seam through its slot at the back. Then pull the bottom half straight back off the dovetails.
+Camera offset/inset, button span, USB position/plug pocket, sound galleries and lens clearance remain named parameters in [frame.py](frame.py). The camera is visually confirmed at the right-side midpoint; exact inset and optical clearance need checking. Button positions remain assumptions. The purchased plug's full envelope has not been verified.
 
-## What is built in
+**The Ailun clip-on wide-angle lens is not accommodated or fit-verified.** `USE_LENS_CLEARANCE=False` remains the default. Enabling it alone does not validate the actual lens clip.
 
-- Small pads on the back of the lip touch only the black bezel glass, so the screen sits 1 mm off the frame.
-- Flexible tongues with a bump in each back panel press the tablet forward by 0.5 mm, so it does not rattle.
-- Vent slots in both back panels, over the tablet only.
-- Sound channels along the top and bottom of the tablet pocket with slots out through the top and bottom edges of the frame, so the four speakers and the top microphone are not blocked.
-- A notch in the side bar gives access to the power and volume keys from the side.
-- A flared hole in front of the camera so its view is not cut off (60 degree clear cone by default).
-- Optional clearance for a clip-on wide angle phone lens: set `USE_LENS_CLEARANCE = True`.
-- 13 snap hooks in total: 6 on the upper panel, 7 on the lower panel (2 of them in the top half, which is what locks the seam).
+User photos show printed ornaments and structural printing progress. Complete tablet fit, snap-cycle durability and loaded wall retention have not been established. Geometry and slicer checks are not physical strength certification.
 
-## Measure before printing
+## Source and checks
 
-Measure your own tablet with calipers and update these variables at the top of `frame.py` before you print. Then run `python3 frame.py` and `python3 check.py`.
+CAD and ornament source are preserved from `Ruby-Lightweight-One-Swap.zip`; this repository update does not redesign mating geometry. `LIGHTWEIGHT=True` selects lightweight carriers/ribbed backs; `False` restores the preceding solid structure. Ornament parameters are at the top of [ornament.py](ornament.py).
 
-| What | Variable | Default | How to measure |
-|---|---|---|---|
-| Which side the camera is on (screen facing you, USB-C at the bottom) | `CAM_SIDE` | +1 (your right) | Look at it. Use -1 if the camera is on your left. |
-| Camera distance from the tablet edge to the lens centre | `CAM_INSET` | 5.1 mm (middle of the bezel) | Calipers from the outer edge of the body to the centre of the lens. |
-| Camera position along the long edge | `CAM_Y` | 0 (centred) | Distance from the middle of the long edge, + toward the top. |
-| Where the power and volume keys are along that edge | `BTN_Y0`, `BTN_Y1` | -118 to -55 mm (lower part of the camera side) | Measure from the middle of the long edge to each end of the key group, + toward the top. Add 5 mm each end. Not verified: the keys could be near the top instead. |
-| USB-C port offset from the centre of the bottom edge | `USB_X` | 0 | Calipers from the middle of the bottom edge. |
-| Your USB-C plug head | `USB_POCKET_W`, `USB_POCKET_DEPTH` | 34 x 15 mm | Measure the plug body with the cable bend. |
-| Speaker grille positions on the top and bottom edges | `GALLERY_HALF` | sound channel runs 68 mm each side of centre | Check all four grilles sit inside that span. |
-| Body corner radius | `TAB_CORNER_R` | 8 mm | Only affects the preview. The pocket has square corners, so any radius fits. |
-| Bezel width and screen size | `TAB_BEZEL` | 10.2 mm | Check the lit area is 141.5 x 226.4 mm and centred. |
-| Tablet thickness (no case or skin) | `TAB_T` | 6.9 mm | Calipers. Add the skin thickness if you keep one on. |
-| Clip-on lens size, if used | `LENS_D`, `LENS_CLIP_W` | 19 mm, 24 mm | Lens barrel diameter and clip width. |
-| Dovetail fit | `DT_CLR` | 0.15 mm per side | Tune with the test piece. |
-| Seam latch fit | `LATCH_CLR`, `LATCH_BUMP` | 0.15 mm, 0.7 mm | Tune with the test piece. |
-| Panel hook fit | `HOOK_BARB`, `HOOK_CLR`, `HOOK_RETAIN_DEG` | 0.7 mm, 0.15 mm, 35 degrees | Tune with the test piece. A larger angle holds harder and is harder to pry off. |
-| Leg fit | `LEG_SOCKET_CLR` | 0.2 mm | The test piece has one leg socket; try the leg's tongue in it. |
+```bash
+cd frame
+python -m pip install -r requirements.txt
+python check.py             # eight shipped meshes and K1C copies
+python frame.py             # regenerate parts and coupons
+python check_generated.py   # full 18-mesh check, after regeneration
+python prepare_plates.py    # optional geometry-only layouts, not configured profiles
+```
 
-Two more things to know: the light sensor sits somewhere in the bezel near the camera and may be covered, so turn off adaptive brightness and set brightness by hand. The microSD and SIM tray on the other long edge is covered by the frame; set it up before you mount the tablet.
+Source also generates snap coupons, camera/key seats and an optional kickstand. They are not shipped as validated current production STLs in this snapshot. Old-design test/leg STLs and outdated previews were removed to avoid mixing revisions; Git history preserves them.
+
+`validation/historical/` preserves earlier reports and audit scripts. Those scripts require their original baseline and G-code working directories; they are not standalone current-repo tests. `check.py` checks the shipped meshes for watertight positive volume, connected components, bed fit and Z placement. It does not prove support-free printing, fit or strength. Short bridges remain in sockets/openings.

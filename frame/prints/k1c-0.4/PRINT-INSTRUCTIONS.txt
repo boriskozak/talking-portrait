@@ -1,0 +1,20 @@
+Ruby portrait frame — K1C 0.4 mm back panels
+
+Import ONE STL at a time into Creality Print. Select Creality K1C with a 0.4 mm nozzle and the PLA profile appropriate for your blue spool. Center on the plate; keep scale at 100%. Models already have the flat back at Z=0 and clips pointing upward. Do not auto-orient them.
+
+Suggested process settings:
+Layer height 0.24 mm; first layer 0.20 mm.
+Three walls; four top and bottom layers; 15% infill.
+Outer brim 4 mm; supports OFF; ironing OFF.
+First layer 20 mm/s; first-layer infill 30 mm/s.
+Outer walls 60 mm/s; inner walls and infill 150 mm/s; top surface 60 mm/s.
+Keep K1C profile's nozzle-specific line widths, retraction, startup/end commands, and acceleration. Keep the selected PLA profile's temperature, flow limits and cooling settings appropriate to your spool. Do not import the old P1S machine settings.
+
+Slice in Creality Print, review all clip shafts and barbs in Preview, then send to your K1C. These STL files are geometry only, not pre-sliced G-code; settings above must be applied in the slicer. Print time must be read from your K1C slice, not the earlier P1S estimate.
+
+Upper: 176.5 x 90.55 x 16 mm.
+Lower: 176.5 x 170.55 x 16 mm.
+Both fit the 220 x 220 mm bed with the suggested brim, one per plate.
+Both meshes checked closed/manifold by shared-edge counts. Geometry is unchanged from the previous mating design. This K1C configuration has not been toolpath-validated or physically fit-tested.
+
+Install lower panel first, then upper. Press near each hook; do not force a tight clip.

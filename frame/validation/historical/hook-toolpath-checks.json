@@ -1,0 +1,697 @@
+[
+  {
+    "name": "upper-T--76.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "upper-T-76.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "upper-L-62.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "upper-R-62.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "upper-L-108.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "upper-R-108.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-B--76.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-B-76.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-L-26.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-R-26.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-L--45.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-R--45.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lower-R--100.0",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 3.98,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 7.94,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 12.08,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.199,
+        "line_widths_mm": [
+          0.619,
+          0.619
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 14.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.65,
+        "line_widths_mm": [
+          0.844,
+          0.844
+        ]
+      }
+    ]
+  },
+  {
+    "name": "latch--1",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 4.04,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 8.12,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 10.04,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 11.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.551,
+        "line_widths_mm": [
+          0.801,
+          0.801
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 12.92,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.551,
+        "line_widths_mm": [
+          0.801,
+          0.801
+        ]
+      }
+    ]
+  },
+  {
+    "name": "latch-1",
+    "samples": [
+      {
+        "kind": "shaft",
+        "layer_z": 4.04,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 8.12,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "shaft",
+        "layer_z": 10.04,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.2,
+        "line_widths_mm": [
+          0.626,
+          0.626
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 11.96,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.551,
+        "line_widths_mm": [
+          0.801,
+          0.801
+        ]
+      },
+      {
+        "kind": "barb",
+        "layer_z": 12.92,
+        "crossing_wall_paths": 2,
+        "printed_extent_mm": 1.551,
+        "line_widths_mm": [
+          0.801,
+          0.801
+        ]
+      }
+    ]
+  }
+]

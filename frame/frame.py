@@ -41,7 +41,7 @@ CAM_SIDE = +1            # +1 = on your RIGHT when you face the screen, -1 = on 
 CAM_INSET = 5.1          # MEASURE: tablet edge to camera lens center, mm (bezel centre)
 CAM_Y = 0.0              # MEASURE: camera centre offset from tablet centre along the long edge
 CAM_HOLE_D = 6.0         # hole diameter right at the glass (allows +/-1.5 mm position error)
-CAM_CONE_HALF_ANGLE = 30.0   # deg, hole flares toward the room so the lens is not vignetted
+CAM_CONE_HALF_ANGLE = 39
 
 # Optional clearance for a small clip-on wide-angle phone lens over the camera
 USE_LENS_CLEARANCE = False
@@ -81,15 +81,23 @@ PANEL_CLR = 0.3          # panel to rebate clearance per side
 PANEL_SPLIT_Y = 40.0     # the two back panels meet here (offset so they bridge the frame seam)
 
 # ---- Frame moulding profile (r = distance outward from the sight edge, z = depth) --
-FACE_W = 34.0            # visible moulding width
-LIP_FRONT_Z = 10.5       # depth of the sight edge behind the front plane
-LIP_T = 2.0              # lip thickness at the sight edge
-SIGHT_BEAD_R = 1.5
-SLOPE_BEAD_R = 1.2       # small bead on the 45 deg inner slope
-SLOPE_BEAD_AT = 4.2      # bead centre, mm along r from the foot of the slope
-REED_R = 1.0             # small groove in the flat
-SCOTIA_R = 4.0           # big half-round groove
-ROLL_R = 5.0             # rounded outer edge
+FACE_W = 38
+LIP_FRONT_Z = 5.5
+LIP_T = 2.2
+# Decorative fascia and press keys (mm). Sculpting details in ornament.py
+RAIL_GAP = .13
+KEY_WIDTH = 6.
+KEY_THICK = 3.
+KEY_BITE = 0.04
+KEY_SHORT = 2.35
+KEY_LONG = 4.
+KEY_R = 23.
+SIDE_STATIONS = (-96., -39., 44., 96.)
+END_STATIONS = (-87., -35.,35.,87.)
+MIC_Y = 15.  # MEASURE long-edge mic
+MIC_SPAN = 8.
+BUTTON_WEB = 3.
+RELEASE_RISE = .85
 ARC_SEG = 16             # polyline segments per arc
 
 # ---- Snap-together joints (no screws, no loose pins or keys) -----------------
@@ -99,46 +107,47 @@ SEAM_Y = -20.0           # the two frame halves meet here (kept clear of the cam
 # half. It runs along Z (front to back, upright on the bed). The socket is open at the
 # back and blind at the front, so the bottom half slides in from behind and the
 # socket floor stops it with the two front faces flush.
-DT_U = 12.0              # tenon centre, mm outward from the pocket wall
+DT_U = 15
 DT_ROOT_W = 10.0         # tenon width at the seam
 DT_TIP_W = 14.0          # tenon width at its tip (the flare is what locks the halves)
 DT_LEN = 7.0             # how far the tenon reaches into the top half
-DT_Z0 = 7.0              # front end of the tenon at the seam; it rises at 45 deg toward the tip
-DT_CLR = 0.15            # MEASURE (test print): clearance per side, flanks, tip and floor
+DT_Z0 = 5
+DT_CLR = 0.22
 
 # Seam latch: a flexible plate on the bottom half's seam face with a bump that clicks
 # into a recess in the top half when the halves are fully seated. It is part of the
 # silk frame and it prints upright (bending across the layers), so it is kept
 # generous: about 1 % strain at full deflection.
 LATCH_U0 = 1.05          # inner edge of the latch plate, mm outward from the pocket wall
-LATCH_W = 4.6            # plate width (along X)
-LATCH_T = 1.3            # plate thickness (flex direction, Y)
+LATCH_W = 5.2
+LATCH_T = 1.2
 LATCH_SLOT = 1.1         # free gap behind and beside the plate
-LATCH_Z_ROOT = 2.5       # plate is anchored here and free toward the back
-LATCH_Z_TIP = 21.0
-LATCH_BUMP = 0.7         # bump height = deflection when sliding together
-LATCH_BUMP_Z0 = 12.5     # bump spans these depths (45 deg lead-in on the front side)
-LATCH_BUMP_Z1 = 16.5     # flat catch face on the back side
-LATCH_CLR = 0.15         # MEASURE (test print): recess clearance around the bump
+LATCH_Z_ROOT = 1.8
+LATCH_Z_TIP = 15.8
+LATCH_BUMP = 0.35
+LATCH_BUMP_Z0 = 11
+LATCH_BUMP_Z1 = 14.1
+LATCH_CLR = 0.18
 
 # Back panel snap hooks: cantilever arms on the inner face of each panel drop into
 # slots in the frame ledge; a barb on each arm catches under an undercut. Arms are on
 # the panels, so print the panels in plain PLA or PETG. Arms print upright (bending
 # across the layers), so strain is kept near 1 % (see hook_strain()).
+HOOK_ROOT_FLARE = .55   # tapered reinforcement at each hook root
 HOOK_U = 3.5             # arm inner face, mm outward from the pocket wall
 HOOK_T = 1.2             # arm thickness (flex direction)
-HOOK_B = 8.0             # arm width (along the panel edge)
-HOOK_L = 12.0            # arm length below the panel's inner face
-HOOK_BARB = 0.7          # MEASURE (test print): hook overhang (barb height)
+HOOK_B = 10.0
+HOOK_L = 13.0
+HOOK_BARB = 0.45
 HOOK_FLAT = 0.6          # straight part of the barb
 HOOK_RAMP_DEG = 30.0     # lead-in ramp, measured from the arm axis
-HOOK_RETAIN_DEG = 35.0   # retaining face, measured from the panel plane (0 = permanent lock)
-HOOK_CLR = 0.15          # MEASURE (test print): hook clearance in its slot and window
+HOOK_RETAIN_DEG = 40
+HOOK_CLR = 0.2
 PRY_DEPTH = 1.5          # pry slots reach this far below the panel's inner face
 PRY_W = 12.0
 PRY_POS = (("upper", 85.0), ("lower", -75.0))   # y positions, on the side away from the keys
 
-KEYHOLE_Y = 25.0         # centre of the keyhole entry hole (above the centre of mass)
+KEYHOLE_Y = 78
 KEYHOLE_ENTRY_D = 8.5    # screw head goes in here
 KEYHOLE_SLOT_W = 4.2     # screw shank slides in this slot
 KEYHOLE_SLOT_L = 10.0    # slot length above the entry hole
@@ -150,7 +159,7 @@ TONGUE_W = 10.0          # flex tongues in the back panels press the tablet gent
 TONGUE_L = 30.0
 TONGUE_SLOT = 1.5
 BUMP_D = 6.0
-BUMP_H = BACK_GAP + 0.5  # 0.5 mm preload
+BUMP_H = 1.0
 
 VENT_W = 3.0
 VENT_L = 24.0
@@ -162,10 +171,28 @@ LEG_ANGLE = 45.0         # angle between the leg and the back of the frame
 LEG_T = 8.0              # leg thickness (x)
 LEG_W = 10.0             # leg width (in its plane)
 LEG_TONGUE_W = 6.0
-LEG_TONGUE_L = 18.0
+LEG_TONGUE_L = 13
 LEG_SOCKET_CLR = 0.2
 
 BED = 256.0              # Bambu Lab P1 series build plate
+
+# ---- Lightweight hidden structure (all dimensions mm) -----------------------
+LIGHTWEIGHT = True
+CARRIER_FRONT_SKIN = 0.0
+CARRIER_WALL = 1.8
+CARRIER_RIB = 3.0
+CARRIER_RIB_PITCH = 75.0
+MOUNT_BOSS_MARGIN = 2.4
+MOUNT_BOSS_DEPTH = 6.4
+WALL_MOUNT_MARGIN = 4.0
+SEAM_KEEP_BELOW = 17.0
+SEAM_KEEP_ABOVE = 16.0
+LIP_FLOOR = 0.0
+LIP_EDGE_WALL = 1.8
+PAD_KEEP_MARGIN = 1.8
+PANEL_RIM = 9.0
+PANEL_SPINE = 21.0
+PANEL_CROSS_RIB = 8.0
 
 # =============================================================================
 # DERIVED
@@ -179,7 +206,7 @@ LIP_BACK_Z = LIP_FRONT_Z + LIP_T            # 12.5
 TAB_FRONT_Z = LIP_BACK_Z + STANDOFF         # 13.5
 TAB_BACK_Z = TAB_FRONT_Z + TAB_T            # 20.4
 PANEL_IN_Z = TAB_BACK_Z + BACK_GAP          # 21.2
-DEPTH = PANEL_IN_Z + PANEL_T                # 24.2 overall frame depth
+DEPTH = PANEL_IN_Z + PANEL_T                # carrier only
 OX = WX + FACE_W                            # outer half width
 OY = WY + FACE_W                            # outer half height
 REB_R = POCKET_R + REBATE_W                 # sight edge to outer edge of rebate
@@ -247,54 +274,16 @@ def mirror_y(shape):
 # MOULDING PROFILE (r, z)
 # =============================================================================
 def profile_points():
-    """Closed cross-section of one side of the frame. r = 0 is the sight edge.
+    # Flat foundation for face-up artwork. Rear rebate locates both panels.
+    return [(0,0),(FACE_W,0),(FACE_W,DEPTH),(REB_R,DEPTH),(REB_R,PANEL_IN_Z),
+            (POCKET_R,PANEL_IN_Z),(POCKET_R,LIP_BACK_Z),(0,LIP_BACK_Z)]
 
-    The front face only uses flat bands that sit on the bed (z = 0), 45 deg
-    slopes, and grooves narrow enough to bridge, so it prints face down with
-    no supports.
-    """
-    b = SIGHT_BEAD_R
-    p = [(0.0, LIP_FRONT_Z)]
-    # sight-edge bead (convex, toward the viewer)
-    p += arc(b, LIP_FRONT_Z, b, 180, 360)[:-1] + [(2 * b, LIP_FRONT_Z)]
-    # 45 deg slope up to the front plane, with a small bead part way up
-    slope_start_r = 2 * b
-    slope_top = slope_start_r + LIP_FRONT_Z
-    bc_r = slope_start_r + SLOPE_BEAD_AT
-    bc = (bc_r, LIP_FRONT_Z - SLOPE_BEAD_AT)       # bead centre on the slope line
-    k = SLOPE_BEAD_R / math.sqrt(2)
-    p.append((bc[0] - k, bc[1] + k))
-    p += arc(bc[0], bc[1], SLOPE_BEAD_R, 135, 315)
-    p.append((slope_top, 0.0))
-    # flat, small reed groove, flat
-    reed_c = slope_top + 1.75 + REED_R
-    p.append((reed_c - REED_R, 0.0))
-    p += arc(reed_c, 0.0, REED_R, 180, 0)
-    # flat, then the scotia (big half-round groove)
-    sc_c = FACE_W - ROLL_R - 2.0 - SCOTIA_R
-    p.append((sc_c - SCOTIA_R, 0.0))
-    p += arc(sc_c, 0.0, SCOTIA_R, 180, 0)
-    # flat to the outer roll
-    # outer roll: the lower half is replaced by its 45 deg tangent so the edge
-    # does not droop when printed face down
-    roll_c = FACE_W - ROLL_R
-    k = ROLL_R / math.sqrt(2)
-    p.append((roll_c + k - (ROLL_R - k), 0.0))
-    p += [(roll_c + k, ROLL_R - k)]
-    p += arc(roll_c, ROLL_R, ROLL_R, 315, 360)
-    # outer wall, back face with rebate, pocket wall, back of lip
-    p += [
-        (FACE_W, DEPTH),
-        (REB_R, DEPTH),
-        (REB_R, PANEL_IN_Z),
-        (POCKET_R, PANEL_IN_Z),
-        (POCKET_R, LIP_BACK_Z),
-        (0.0, LIP_BACK_Z),
-    ]
-    # note: arc() for the grooves goes 180 -> 0 through +z (into the material),
-    # i.e. concave toward the viewer, which is what we want.
-    return p
-
+def mounts():
+    for sign in (-1,1):
+        for y in SIDE_STATIONS:
+            yield (sign*(WX+KEY_R),y,KEY_THICK,KEY_WIDTH)
+        for x in END_STATIONS:
+            yield (x,sign*(WY+KEY_R),KEY_WIDTH,KEY_THICK)
 
 def side_solid(a, b, prof):
     """One mitred side, built for the bottom edge: window edge at y = -b, half length a."""
@@ -342,6 +331,10 @@ def build_frame():
 
     cuts = []
     # --- front camera: flared hole through the lip and face ---
+    for x,y,w,l in mounts():
+        cuts.append(box(x-w/2,x+w/2,y-l/2,y+l/2,-1,KEY_LONG+.35))
+    # Mic inlet to long edge, open at rear. Keep away from hooks.
+    cuts.append(edge_box('L' if SIDE_X<0 else 'R',-.2,FACE_W,MIC_Y-MIC_SPAN/2,MIC_Y+MIC_SPAN/2,TAB_FRONT_Z-.3,DEPTH+1))
     h = TAB_FRONT_Z + 1.0
     r_top = CAM_HOLE_D / 2 + h * math.tan(math.radians(CAM_CONE_HALF_ANGLE))
     cuts.append(cq.Solid.makeCone(CAM_HOLE_D / 2, r_top, h, V(CAM_X, CAM_Y, TAB_FRONT_Z), V(0, 0, -1)))
@@ -380,7 +373,7 @@ def build_frame():
                     DEPTH - CABLE_GROOVE_DEPTH, DEPTH + 1))
 
     # --- side key access notch (camera side), open to the back ---
-    xa, xb = PX - 0.05, OX + 1
+    xa, xb = PX - 0.05, OX - BUTTON_WEB
     if SIDE_X < 0:
         xa, xb = -xb, -xa
     cuts.append(box(xa, xb, BTN_Y0, BTN_Y1, TAB_FRONT_Z - 0.5, DEPTH + 1))
@@ -410,7 +403,85 @@ def build_frame():
         cuts.append(socket_cutter(sx))
 
     frame = cut_all(frame, cuts)
+    if LIGHTWEIGHT:
+        frame = lighten_carrier(frame)
     return frame
+
+
+def lighten_carrier(shape):
+    """Rear-open cells leave a continuous face, perimeter walls and transverse ribs.
+    Protect the original wall anchors, seam joints, mounting sockets and pry seats.
+    No roof is added over a cell: all pockets print open upward, without support.
+    """
+    z0=CARRIER_FRONT_SKIN if CARRIER_FRONT_SKIN > 0 else -0.1
+    cells=[]
+    def intervals(a,b):
+        n=max(1,math.ceil((b-a)/CARRIER_RIB_PITCH))
+        pitch=(b-a)/n
+        return [(a+i*pitch+CARRIER_RIB/2,a+(i+1)*pitch-CARRIER_RIB/2) for i in range(n)]
+    for sign in [-1,1]:
+        xa,xb=WX+REB_R+CARRIER_WALL,OX-CARRIER_WALL
+        if sign<0:xa,xb=-xb,-xa
+        for ya,yb in intervals(-OY+CARRIER_WALL,OY-CARRIER_WALL):
+            cells.append(box(xa,xb,ya,yb,z0,DEPTH+1))
+        ya,yb=WY+REB_R+CARRIER_WALL,OY-CARRIER_WALL
+        if sign<0:ya,yb=-yb,-ya
+        for xa,xb in intervals(-OX+CARRIER_WALL,OX-CARRIER_WALL):
+            cells.append(box(xa,xb,ya,yb,z0,DEPTH+1))
+    # Shallow upward-open pockets between bezel pads, retaining the inner sight
+    # edge and pocket wall. Contact pads keep full-height bases.
+    for sign in [-1,1]:
+        xa,xb=WX+LIP_EDGE_WALL,PX-LIP_EDGE_WALL
+        if sign<0:xa,xb=-xb,-xa
+        cells.append(box(xa,xb,-WY,WY,LIP_FLOOR if LIP_FLOOR > 0 else -0.1,LIP_BACK_Z+.01))
+        ya,yb=WY+LIP_EDGE_WALL,PY-LIP_EDGE_WALL
+        if sign<0:ya,yb=-yb,-ya
+        cells.append(box(-WX,WX,ya,yb,LIP_FLOOR if LIP_FLOOR > 0 else -0.1,LIP_BACK_Z+.01))
+    cutter=fuse_all(cells[0],cells[1:])
+    keep=[]
+    for y in [-85,-30,30,85]:
+        for sx in [-1,1]:
+            xa,xb=WX, PX+1
+            if sx<0:xa,xb=-xb,-xa
+            keep.append(box(xa,xb,y-4-PAD_KEEP_MARGIN,y+4+PAD_KEEP_MARGIN,-1,DEPTH+1))
+    for x in [-45,45]:
+        for sy in [-1,1]:
+            ya,yb=WY,PY+1
+            if sy<0:ya,yb=-yb,-ya
+            keep.append(box(x-4-PAD_KEEP_MARGIN,x+4+PAD_KEEP_MARGIN,ya,yb,-1,DEPTH+1))
+    # Preserve the camera throat and its surrounding lip.
+    keep.append(box(CAM_X-12,CAM_X+12,CAM_Y-12,CAM_Y+12,-1,DEPTH+1))
+    for x,y,w,l in mounts():
+        m=MOUNT_BOSS_MARGIN
+        keep.append(box(x-w/2-m,x+w/2+m,y-l/2-m,y+l/2+m,-1,MOUNT_BOSS_DEPTH))
+    for sx in [-1,1]:
+        x=sx*(WX+RING_C);hw=KEYHOLE_CAVITY_W/2+WALL_MOUNT_MARGIN
+        keep.append(box(x-hw,x+hw,KEYHOLE_Y-KEYHOLE_ENTRY_D/2-WALL_MOUNT_MARGIN,
+            KEYHOLE_Y+KEYHOLE_SLOT_L+KEYHOLE_CAVITY_W/2+WALL_MOUNT_MARGIN,-1,DEPTH+1))
+    keep.append(box(-OX-1,OX+1,SEAM_Y-SEAM_KEEP_BELOW,SEAM_Y+SEAM_KEEP_ABOVE,-1,DEPTH+1))
+    for panel,y in PRY_POS:
+        sx=-SIDE_X;xa,xb=PX+REBATE_W-3,OX+1
+        if sx<0:xa,xb=-xb,-xa
+        keep.append(box(xa,xb,y-PRY_W/2-2,y+PRY_W/2+2,PANEL_IN_Z-PRY_DEPTH-2,DEPTH+1))
+    # Preserve the original lower accessory socket zones as well.
+    for sx in [-1,1]:
+        x=sx*(WX+RING_C)
+        keep.append(box(x-7,x+7,-OY-1,-PY+2,-1,DEPTH+1))
+    cutter=cut_all(cutter,keep)
+    return shape.cut(cutter).clean()
+
+
+def panel_windows(which):
+    """Large through-windows with a perimeter, spring spines and transverse ribs."""
+    x0,x1,y0,y1=panel_extent(which)
+    window=box(x0+PANEL_RIM,x1-PANEL_RIM,y0+PANEL_RIM,y1-PANEL_RIM,PANEL_IN_Z-1,DEPTH+1)
+    keep=[]
+    for tx in sorted(set(x for x,y in tongue_positions(which))):
+        keep.append(box(tx-PANEL_SPINE/2,tx+PANEL_SPINE/2,y0-1,y1+1,PANEL_IN_Z-2,DEPTH+2))
+    centers=[(y0+y1)/2] if which=='upper' else [SEAM_Y,-85.0]
+    for y in centers:
+        keep.append(box(x0-1,x1+1,y-PANEL_CROSS_RIB/2,y+PANEL_CROSS_RIB/2,PANEL_IN_Z-2,DEPTH+2))
+    return [cut_all(window,keep)]
 
 
 def keyhole_cut(x, y):
@@ -486,7 +557,7 @@ def latch_plate(sx):
     h = LATCH_BUMP
     sec = [(SEAM_Y - 0.01, LATCH_BUMP_Z0), (SEAM_Y + 0.1, LATCH_BUMP_Z0),
            (SEAM_Y + h, LATCH_BUMP_Z0 + h - 0.1), (SEAM_Y + h, LATCH_BUMP_Z1),
-           (SEAM_Y - 0.01, LATCH_BUMP_Z1)]
+           (SEAM_Y - 0.01, LATCH_BUMP_Z1 + RELEASE_RISE)]
     bump = prism([(ba, y, z) for y, z in sec], (bb - ba, 0, 0))
     return plate.fuse(bump)
 
@@ -494,7 +565,7 @@ def latch_plate(sx):
 def latch_recess(sx):
     ba, bb = _xs(sx, LATCH_U0 + 0.6 - LATCH_CLR, LATCH_U0 + LATCH_W - 0.6 + LATCH_CLR)
     return box(ba, bb, SEAM_Y, SEAM_Y + LATCH_BUMP + LATCH_CLR,
-               LATCH_BUMP_Z0 - LATCH_CLR, LATCH_BUMP_Z1 + LATCH_CLR)
+               LATCH_BUMP_Z0 - LATCH_CLR, LATCH_BUMP_Z1 + RELEASE_RISE + LATCH_CLR)
 
 
 def latch_strain():
@@ -554,7 +625,7 @@ def hook_geom():
 
 def hook_strain():
     z_tip, a, z_rt, z_ft, z_r = hook_geom()
-    L = PANEL_IN_Z - (z_rt + z_r) / 2
+    L = PANEL_IN_Z - HOOK_ROOT_FLARE - (z_rt + z_r) / 2
     return 1.5 * HOOK_T * HOOK_BARB / L ** 2
 
 
@@ -564,7 +635,10 @@ def hook_solid(edge, w):
     arm = edge_box(edge, HOOK_U, a, w0, w1, z_tip, PANEL_IN_Z + 0.5)
     barb = edge_prism(edge, [(a - 0.01, z_tip), (a + 0.1, z_tip), (a + HOOK_BARB, z_rt),
                              (a + HOOK_BARB, z_ft), (a - 0.01, z_r)], w0, w1)
-    return arm.fuse(barb)
+    g=HOOK_ROOT_FLARE
+    roots=edge_prism(edge,[(HOOK_U-g,PANEL_IN_Z+.01),(HOOK_U,PANEL_IN_Z-g),
+            (a,PANEL_IN_Z-g),(a+g,PANEL_IN_Z+.01)],w0,w1)
+    return arm.fuse(barb,roots)
 
 
 def hook_frame_cuts(edge, w):
@@ -578,7 +652,10 @@ def hook_frame_cuts(edge, w):
     top = z_r + c
     window = edge_prism(edge, [(u_in, zb), (u_out, zb), (u_out, top - (u_out - a) * tr),
                                (u_in, top - (u_in - a) * tr)], w0, w1)
-    return [slot, window]
+    g=HOOK_ROOT_FLARE
+    relief=edge_prism(edge,[(HOOK_U-g-c,PANEL_IN_Z+c),(HOOK_U-c,PANEL_IN_Z-g-c),
+             (a+c,PANEL_IN_Z-g-c),(a+g+c,PANEL_IN_Z+c)],w0,w1)
+    return [slot, window, relief]
 
 
 # ---- kickstand geometry (in the YZ plane of the side bar) --------------------
@@ -659,6 +736,10 @@ def build_panel(which):
     x0, x1, y0, y1 = panel_extent(which)
     p = box(x0, x1, y0, y1, PANEL_IN_Z, DEPTH)
     cuts, adds = [], []
+    if y0 < BTN_Y1 and y1 > BTN_Y0:
+        cuts.append(edge_box("L" if SIDE_X<0 else "R",-3,REBATE_W+1,BTN_Y0,BTN_Y1,PANEL_IN_Z-1,DEPTH+1))
+    if USE_LENS_CLEARANCE and y0 < CAM_Y < y1:
+        cuts.append(edge_box("L" if SIDE_X<0 else "R",-LENS_D,REBATE_W+1,CAM_Y-LENS_CLIP_W/2,CAM_Y+LENS_CLIP_W/2,PANEL_IN_Z-1,DEPTH+1))
     # snap hooks on the inner face, near the panel edges
     for edge, w, panel in hook_list():
         if panel == which:
@@ -674,24 +755,27 @@ def build_panel(which):
         cuts.append(box(tx - TONGUE_W / 2 - s, tx + TONGUE_W / 2 + s, tip, tip + s, PANEL_IN_Z - 1, DEPTH + 1))
         adds.append(cyl_z(tx, tip - BUMP_D / 2 - 0.5, PANEL_IN_Z - BUMP_H, PANEL_IN_Z + 0.01, BUMP_D))
         tz.append((tx - TONGUE_W / 2 - s - 4, tx + TONGUE_W / 2 + s + 4, base - 4, tip + s + 4))
-    # vent slots, skipping tongues and the panel margin
-    vx0, vx1 = -PX + 6, PX - 6                    # only where the tablet is behind the panel
-    vy0, vy1 = max(y0 + 5, -PY + 8), min(y1 - 5, PY - 8)
-    ncol = int((vx1 - vx0 - VENT_W) // 9.0) + 1
-    off = (vx1 - vx0 - VENT_W - (ncol - 1) * 9.0) / 2
-    xs = [vx0 + off + VENT_W / 2 + i * 9.0 for i in range(ncol)]
-    nrow = int((vy1 - vy0 - VENT_L) // (VENT_L + 6)) + 1
-    offy = (vy1 - vy0 - VENT_L - (nrow - 1) * (VENT_L + 6)) / 2
-    ys = [vy0 + offy + VENT_L / 2 + j * (VENT_L + 6) for j in range(nrow)]
-    for x in xs:
-        for y in ys:
-            bx = (x - VENT_W / 2, x + VENT_W / 2, y - VENT_L / 2, y + VENT_L / 2)
-            if any(bx[0] < z[1] and bx[1] > z[0] and bx[2] < z[3] and bx[3] > z[2] for z in tz):
-                continue
-            cuts.append(box(bx[0], bx[1], bx[2], bx[3], PANEL_IN_Z - 1, DEPTH + 1))
+    if LIGHTWEIGHT:
+        cuts += panel_windows(which)
+    else:
+        # vent slots, skipping tongues and the panel margin
+        vx0, vx1 = -PX + 6, PX - 6                    # only where the tablet is behind the panel
+        vy0, vy1 = max(y0 + 5, -PY + 8), min(y1 - 5, PY - 8)
+        ncol = int((vx1 - vx0 - VENT_W) // 9.0) + 1
+        off = (vx1 - vx0 - VENT_W - (ncol - 1) * 9.0) / 2
+        xs = [vx0 + off + VENT_W / 2 + i * 9.0 for i in range(ncol)]
+        nrow = int((vy1 - vy0 - VENT_L) // (VENT_L + 6)) + 1
+        offy = (vy1 - vy0 - VENT_L - (nrow - 1) * (VENT_L + 6)) / 2
+        ys = [vy0 + offy + VENT_L / 2 + j * (VENT_L + 6) for j in range(nrow)]
+        for x in xs:
+            for y in ys:
+                bx = (x - VENT_W / 2, x + VENT_W / 2, y - VENT_L / 2, y + VENT_L / 2)
+                if any(bx[0] < z[1] and bx[1] > z[0] and bx[2] < z[3] and bx[3] > z[2] for z in tz):
+                    continue
+                cuts.append(box(bx[0], bx[1], bx[2], bx[3], PANEL_IN_Z - 1, DEPTH + 1))
     # USB notch on the lower panel's bottom edge
     if which == "lower":
-        cuts.append(box(USB_X - USB_POCKET_W / 2, USB_X + USB_POCKET_W / 2, y0 - 1, y0 + 4.5,
+        cuts.append(box(USB_X - USB_POCKET_W / 2, USB_X + USB_POCKET_W / 2, y0 - 1, -PY + 1,
                         PANEL_IN_Z - 1, DEPTH + 1))
     p = fuse_all(p, adds)
     p = cut_all(p, cuts)
@@ -779,11 +863,12 @@ def main():
     p_up = build_panel("upper")
     p_lo = build_panel("lower")
     legs = [build_leg(sx * (WX + RING_C)) for sx in (-1, 1)]
+    for a,b in [(f_top,f_bot),(p_up,f_top),(p_lo,f_top),(p_lo,f_bot)]:
+        print("Common volume mm3",a.intersect(b).Volume())
     test = build_snap_test(f_top, f_bot, p_lo)
 
     # assembly-coordinate meshes for previews and the interference check
-    for f in os.listdir(asm):
-        os.remove(os.path.join(asm, f))
+
     for name, s in [("frame_top", f_top), ("frame_bottom", f_bot), ("panel_upper", p_up),
                     ("panel_lower", p_lo), ("leg_left", legs[0]), ("leg_right", legs[1])]:
         export(s, os.path.join(asm, name + ".stl"))
@@ -801,13 +886,19 @@ def main():
         ("kickstand_leg", legs[1], "side"),
         ("snap_test", test, None),
     ]
-    for f in os.listdir(out):
-        if f.endswith(".stl"):
-            os.remove(os.path.join(out, f))
+    xa,xb=sorted([SIDE_X*(WX-.1),SIDE_X*(OX+.1)])
+    parts.append(("camera_seat", f_top.intersect(box(xa,xb,CAM_Y-14,CAM_Y+14,-1,DEPTH+1)),None))
+    parts.append(("key_seat", f_top.intersect(box(WX+14,OX,36,52,-1,8)),None))
     for name, s, how in parts:
         export(to_print(s, how), os.path.join(out, name + ".stl"), on_bed=True)
         print("wrote", name)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
+    import ornament
+    ornament.build()
+    import split_test
+    split_test.split()
+    import extras
+    extras.build()
