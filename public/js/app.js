@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-22 v6.1 (reload button)";
+const BUILD = "2026-12-22 v7 (lookup test)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -333,6 +333,16 @@ $("set-save").onclick = () => {
 };
 // Reload without restarting the tablet: picks up the newest build in a few seconds (unsaved settings changes are lost).
 $("set-reload").onclick = () => { if (settingsUI.close()) { $("settings").hidden = true; location.reload(); } };
+// Settings > Setup > Troubleshooting: run one web lookup and show exactly what came back.
+$("set-testlookup").onclick = async () => {
+  const msg = $("testlookup-msg"); msg.textContent = "Looking up the latest Eagles score...";
+  try {
+    const r = await fetch("api/lookup", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" },
+      body: JSON.stringify({ query: "Philadelphia Eagles most recent game final score", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+    const d = await r.json().catch(() => ({}));
+    msg.textContent = d.ok ? `Works (${d.model}): ${d.answer}` : `Failed (${r.status}): ${(d.tried?.length ? d.tried.join(" | ") : d.error) || "no details"}`;
+  } catch (e) { msg.textContent = "Failed: " + e.message; }
+};
 $("set-close").onclick = () => { if (!settingsUI.close()) return; $("settings").hidden = true; applyVolume(); };
 function applyDebugCam() { $("debugcam").hidden = !config.debugCam; if (S.vision) S.vision.debugCanvas = config.debugCam ? $("debugcam") : null; }
 function applyCamera() { if (S.vision) S.vision.setRotate(config.camRotate, config.camFlip, config.camCenter); }
