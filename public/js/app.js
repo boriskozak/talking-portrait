@@ -149,7 +149,9 @@ async function boot() {
   const brain = config.brain === "auto" ? S.health.brain || "realtime" : config.brain;
   log("brain:", brain, "| memory model:", S.health.llm, "at", S.health.llmHost, "| backup:", S.health.backup ? "on" : "off");
   if (await memory.restore({ onlyIfEmpty: true })) log("memory restored from backup");
-  try { S.tape = new voiceid.MicTape(audioCtx, mic, 30); } catch (e) { log("mic tape failed:", e.message); }
+  // The short mic memory for voice unlock only runs with the Muse upgrade on (the tablet is slow; don't pay for it otherwise).
+  S.startTape = () => { if (!S.tape) try { S.tape = new voiceid.MicTape(audioCtx, mic, 30); } catch (e) { log("mic tape failed:", e.message); } return S.tape; };
+  if (config.museOn) S.startTape();
   // warm up the voice model in the background, so the first voice check isn't slow
   if (config.museOn && config.voiceUnlock && Object.keys(memory.mem.voices || {}).length) setTimeout(() => voiceid.load().then(() => log("voice model ready")).catch((e) => log("voice model failed:", e.message)), 20000);
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
@@ -301,6 +303,7 @@ $("set-save").onclick = () => {
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
   saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  if (config.museOn) S.startTape?.();
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };
@@ -437,7 +440,7 @@ function showVoices() {
 $("set-voicerec").onclick = async () => {
   const name = $("set-voicename").value.trim();
   if (!name) return flash("Type whose voice it is first (the name " + pr("{she} know{s}") + " them by).");
-  if (!S.tape) return flash("Wake " + pr("{her}") + " first (tap the painting), then record.");
+  if (!S.startTape?.()) return flash("Wake " + pr("{her}") + " first (tap the painting), then record.");
   if (S.voice?.open) await S.voice.stop("recording a voice");
   const wasMuted = S.muted; S.muted = true; $("voicerec").hidden = false; $("voicerec-title").textContent = `${name}: read this out loud, at a normal volume`;
   let cancelled = false; $("voicerec-cancel").onclick = () => { cancelled = true; };
