@@ -1,0 +1,55 @@
+{
+  "remaining_hours": 23.016329074435763,
+  "remaining_grams": 281.9509913921356,
+  "structural_hours": 15.80856675889757,
+  "plates": [
+    {
+      "plate": "02",
+      "file": "Before-Swap-0.2/02-Side-Ornaments-0.2.3mf",
+      "hours": 6.407495659722223,
+      "grams": 34.201171875,
+      "nozzle": "0.2",
+      "layer": 0.12
+    },
+    {
+      "plate": "05",
+      "file": "Before-Swap-0.2/05-Keys-0.2.3mf",
+      "hours": 0.8002666558159722,
+      "grams": 2.8743960857391357,
+      "nozzle": "0.2",
+      "layer": 0.1
+    },
+    {
+      "plate": "03",
+      "file": "After-Swap-0.6/03-Light-Upper-Frame.3mf",
+      "hours": 6.273468424479167,
+      "grams": 98.69036865234375,
+      "nozzle": "0.6",
+      "layer": 0.24
+    },
+    {
+      "plate": "04",
+      "file": "After-Swap-0.6/04-Light-Lower-Frame.3mf",
+      "hours": 5.214402669270833,
+      "grams": 82.28912353515625,
+      "nozzle": "0.6",
+      "layer": 0.24
+    },
+    {
+      "plate": "06",
+      "file": "After-Swap-0.6/06-Light-Upper-Back.3mf",
+      "hours": 1.7334373643663195,
+      "grams": 24.956981658935547,
+      "nozzle": "0.6",
+      "layer": 0.18
+    },
+    {
+      "plate": "07",
+      "file": "After-Swap-0.6/07-Light-Lower-Back.3mf",
+      "hours": 2.58725830078125,
+      "grams": 38.93894958496094,
+      "nozzle": "0.6",
+      "layer": 0.18
+    }
+  ]
+}

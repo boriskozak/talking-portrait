@@ -1,0 +1,146 @@
+{
+  "added_carrier_mm3": 0.0,
+  "protected_regions": [
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "ornament socket",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "wall anchor",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "wall anchor",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "seam",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    },
+    {
+      "feature": "panel hook seat",
+      "removed_mm3": 0.0
+    }
+  ],
+  "panels": [
+    {
+      "panel": "upper",
+      "hooks_and_springs_unchanged": true,
+      "carrier_intersection_mm3": 0.0
+    },
+    {
+      "panel": "lower",
+      "hooks_and_springs_unchanged": true,
+      "carrier_intersection_mm3": 0.0
+    }
+  ],
+  "all_four_parts_single_watertight_solids": true
+}
