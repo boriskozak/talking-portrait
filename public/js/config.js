@@ -12,6 +12,7 @@ const DEFAULTS = {
   lat: 40.84, lon: -74.2,      // for outdoor weather comments
   deviceToken: "",             // must match DEVICE_TOKEN on the server, if you set one
   debug: false,
+  volume: 100,                 // her speaking volume, percent of the tablet's own (leave the hardware volume all the way up)
   museOn: false,               // the Muse upgrade switch. Off: she never offers or uses Muse, whatever else is set.
   museAccess: "",
   voiceUnlock: false,          // with Muse on: when nobody she recognizes is in view, recognize the speaker by voice instead (face OR voice, never both)             // who may ask Muse through her, by the name she knows them by: "Boris=boris, Hillary=hillary" (the part after = names the server's bridge)

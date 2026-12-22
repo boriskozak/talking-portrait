@@ -9,6 +9,8 @@ export const TOOLS = [
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
   { type: "function", name: "set_expression", description: "Change your painted expression to match the moment.",
     parameters: { type: "object", properties: { mood: { type: "string", enum: ["neutral", "amused", "surprised", "skeptical", "warm", "sleepy", "stern", "exasperated"] } }, required: ["mood"] } },
+  { type: "function", name: "set_volume", description: "Change how loudly you speak when someone asks you to speak up or be quieter. level is 5 to 100 (percent of the frame's full volume).",
+    parameters: { type: "object", properties: { level: { type: "number" } }, required: ["level"] } },
   { type: "function", name: "note_to_self", description: "Record a small change in your own character: an opinion formed, a running joke, a habit. This is how you grow over time.",
     parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"] } },
   { type: "function", name: "end_conversation", description: "Call after saying goodbye, or when the person has clearly walked away or finished.",
