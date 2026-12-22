@@ -2,7 +2,7 @@
 # One-shot setup for a fresh Raspberry Pi (Zero 2 W or better) running Raspberry Pi OS Lite.
 # Run it over SSH as your normal account, not root:
 #
-#   git clone https://github.com/boriskozak/talking-portrait && bash talking-portrait/tools/muse-bridge/pi-setup.sh
+#   git clone --depth 1 -b muse-bridge https://github.com/boriskozak/talking-portrait && bash talking-portrait/tools/muse-bridge/pi-setup.sh
 #
 # Safe to run again: each step skips itself if it's already done.
 # It never asks you to type a secret into this script. Meta's installer asks for the Muse SDK token itself,

@@ -29,7 +29,7 @@ The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to p
 
    ```
    ssh YOURNAME@ruby-muse.local
-   git clone https://github.com/boriskozak/talking-portrait && bash talking-portrait/tools/muse-bridge/pi-setup.sh
+   git clone --depth 1 -b muse-bridge https://github.com/boriskozak/talking-portrait && bash talking-portrait/tools/muse-bridge/pi-setup.sh
    ```
 
    It installs Tailscale (open the link it prints and sign in), then Meta's Muse kit (paste your SDK token
