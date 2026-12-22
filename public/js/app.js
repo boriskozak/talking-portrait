@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-22 v5";
+const BUILD = "2026-12-22 v6 (reload button)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -331,6 +331,8 @@ $("set-save").onclick = () => {
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };
+// Reload without restarting the tablet: picks up the newest build in a few seconds (unsaved settings changes are lost).
+$("set-reload").onclick = () => { if (settingsUI.close()) { $("settings").hidden = true; location.reload(); } };
 $("set-close").onclick = () => { if (!settingsUI.close()) return; $("settings").hidden = true; applyVolume(); };
 function applyDebugCam() { $("debugcam").hidden = !config.debugCam; if (S.vision) S.vision.debugCanvas = config.debugCam ? $("debugcam") : null; }
 function applyCamera() { if (S.vision) S.vision.setRotate(config.camRotate, config.camFlip, config.camCenter); }
