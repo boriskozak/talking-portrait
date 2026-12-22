@@ -135,17 +135,17 @@ Mini voice model: $10 per million audio tokens in, $20 out. That works out to ro
 Two ways to do it:
 
 - **Store-bought:** an 11x14 shadow box with a mat. Leave the glass out (she needs touch, and glass muffles her voice and mic), cut a small hole in the mat over the front camera, and drill a notch in the back for a right-angle USB-C cable. The charger stays at the outlet.
-- **Print it yourself (optional):** a gilded-style moulded frame made for the Tab A8, in [`frame/`](frame/README.md). Four pieces that snap together (no screws, glue or loose pins), plus optional legs and a small test print to tune the fit first. Everything fits a 256 x 256 mm bed and prints without supports. It has a camera hole, speaker channels, a cable pocket for a right-angle USB-C plug, keyholes for the wall and optional legs for a shelf. Print it in silk gold PLA.
+- **Print it yourself:** the [gilded leaf frame](frame/README.md) uses four gold ornament rails, two lightweight carriers, two snap-in backs and 16 solid press-fit keys. Print details on the P1S with a 0.2 mm nozzle, gold carriers with 0.6 mm, and plain-PLA backs on the K1C with 0.4 mm (or P1S with 0.6 mm). The frame folder includes source, STLs, native Bambu projects, K1C instructions and assembly illustrations.
 
-<p align="center"><img src="frame/previews/front_three_quarter.jpg" width="360" alt="Printed frame, front"> <img src="frame/previews/exploded.jpg" width="420" alt="Printed frame, exploded"></p>
+![Latest frame assembly](frame/previews/Ruby-Assembly-Steps.jpg)
 
-The printed frame has not been test-printed yet. Check the "measure before printing" list in [`frame/README.md`](frame/README.md) against your tablet first, especially where the buttons are.
+Parts have been printed during the build; complete tablet fit and loaded wall retention still need checking. See the current [assembly, finishing and unmeasured-fit notes](frame/README.md).
 
 ## Not tested yet
 
 - On the real Tab A8 in Fully Kiosk, including whether Bluetooth mic audio reaches the page.
 - Face recognition and tracking on real faces across a real room. So far it has only run against a fake camera.
-- The printed frame. It has been modelled and checked, not printed.
+- Complete assembled tablet fit, snap durability and loaded wall retention. Individual frame parts have been printed; see the frame documentation for remaining checks.
 
 ## Deploys
 
