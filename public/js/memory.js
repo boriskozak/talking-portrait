@@ -2,7 +2,7 @@
 // It lives on the tablet (localStorage) and is backed up to your own server after every change.
 import { config } from "./config.js";
 const KEY = "portrait.memory.v1";
-const blank = () => ({ people: {}, self: [], sheet: "", faces: {}, diary: [], older: "", stats: { day: "", seconds: 0 }, lastTidy: 0, updatedAt: 0 });
+const blank = () => ({ people: {}, self: [], sheet: "", faces: {}, voices: {}, diary: [], older: "", stats: { day: "", seconds: 0 }, lastTidy: 0, updatedAt: 0 });
 export const mem = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}"));
 const headers = () => ({ "content-type": "application/json", "x-device-token": config.deviceToken || "" });
 let backupTimer;
@@ -21,7 +21,7 @@ export function rememberFact(name, fact, t = Date.now()) {
 export function noteToSelf(note) { mem.self.push({ t: Date.now(), text: String(note).trim() }); if (mem.self.length > 80) mem.self.shift(); save(); return "noted"; }
 export function sawPerson(name) { const p = person(name); if (Date.now() - p.lastSeen > 30 * 60e3) p.visits++; p.lastSeen = Date.now(); save(true); }
 export function forgetPerson(name) {
-  const k = keyOf(name); delete mem.people[k]; delete mem.faces[k];
+  const k = keyOf(name); delete mem.people[k]; delete mem.faces[k]; if (mem.voices) delete mem.voices[k];
   mem.diary = mem.diary.filter((d) => !d.who.map(keyOf).includes(k)); save(); return "forgotten";
 }
 export function addFace(name, descriptor) {
@@ -29,6 +29,13 @@ export function addFace(name, descriptor) {
   (mem.faces[k] ??= []).push(Array.from(descriptor, (v) => Math.round(v * 1e4) / 1e4));
   if (mem.faces[k].length > 6) mem.faces[k].shift(); save();
 }
+// Voiceprints (for the Muse voice unlock). Up to 3 recordings per person, e.g. close up and from across the room.
+export function addVoice(name, print) {
+  const k = keyOf(name); person(name); mem.voices ??= {};
+  (mem.voices[k] ??= []).push(print); if (mem.voices[k].length > 3) mem.voices[k].shift(); save();
+}
+export function forgetVoices() { mem.voices = {}; save(); }
+export const voiceName = (k) => mem.people[k]?.name || k;
 export function matchFace(descriptor, threshold = 0.52) {
   let best = null, bestD = threshold;
   for (const [k, list] of Object.entries(mem.faces)) for (const d of list) {
