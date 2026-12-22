@@ -9,8 +9,10 @@ export class Cascade {
     this.open = false; this.mode = null; this.botSpeaking = false; this.lastActivity = 0; this.startedAt = 0; this.cloudVoice = false;
     this.an = audioCtx.createAnalyser(); this.an.fftSize = 1024; audioCtx.createMediaStreamSource(mic).connect(this.an); this.buf = new Uint8Array(512); this.floor = 0.01;
     this.outAn = audioCtx.createAnalyser(); this.outAn.fftSize = 512; this.obuf = new Uint8Array(256);
-    try { audioCtx.createMediaElementSource(audioEl).connect(this.outAn); this.outAn.connect(audioCtx.destination); } catch {}
+    this.gain = audioCtx.createGain(); this.gain.gain.value = (config.volume ?? 100) / 100;   // lip sync reads before the volume, so the mouth moves the same at any volume
+    try { audioCtx.createMediaElementSource(audioEl).connect(this.outAn); this.outAn.connect(this.gain); this.gain.connect(audioCtx.destination); } catch {}
   }
+  setVolume(v) { if (this.gain) this.gain.gain.value = v; }
   headers() { return { "content-type": "application/json", "x-device-token": config.deviceToken || "" }; }
 
   async start({ instructions, eavesdrop = false, kickoff = true }) {
