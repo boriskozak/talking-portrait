@@ -5,6 +5,7 @@ import { Vision } from "./vision.js";
 import { Voice } from "./voice.js";
 import { Cascade } from "./cascade.js";
 import * as memory from "./memory.js";
+import * as voiceid from "./voiceid.js";
 
 const $ = (id) => document.getElementById(id);
 // Load the painting before anything else. If the face hasn't been found or marked yet, she still shows,
@@ -50,9 +51,52 @@ async function refreshWeather() {
   } catch { /* weather is a nicety */ }
 }
 
+// ---- Muse: only for the people listed in settings (first listed has priority), known by face or, failing that, voice
+function museAccess() {
+  const map = {};
+  for (const part of String(config.museAccess || "").split(",")) { const [n, k] = part.split("=").map((x) => x && x.trim()); if (n && k) map[n.toLowerCase()] = k.toLowerCase(); }
+  return map;
+}
+// Who is asking? A face she recognizes decides. Only when no recognized face is in view does the voice decide.
+// Never both, and a recognized face always wins (a child in front of her can't be overruled by a voice).
+async function whoIsAsking() {
+  const v = S.vision, face = v?.main && Date.now() - v.main.at < 4000 ? v.name : null;
+  if (face) return { who: face, how: "face", others: (v.count || 1) > 1 };
+  const voices = memory.mem.voices || {};
+  if (!config.voiceUnlock || !Object.keys(voices).length || !S.tape) return { who: null, how: "none" };
+  const { samples, rate } = S.tape.lastUtterance();
+  const r = await voiceid.identify(await voiceid.to16k(samples, rate), voices);
+  log("voice check:", r.why, r.key || "", r.score != null ? r.score.toFixed(2) : "", (r.seconds || 0).toFixed(1) + "s");
+  let key = r.key;
+  // Two allowed voices both match (they can sound alike): the one listed first in "Who may ask Muse" goes first.
+  if (!key && r.close) { const order = Object.keys(museAccess()); key = r.close.map((k) => [k, order.indexOf(memory.voiceName(k).toLowerCase())]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0]?.[0] || null; }
+  return { who: key ? memory.voiceName(key) : null, how: "voice", why: key ? "match" : r.why, others: (v?.count || 0) > 0 };
+}
+async function askMuse({ question }) {
+  if (!config.museOn) return "REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult Muse right now, and answer only from what you already know.";
+  let asker;
+  try { asker = await whoIsAsking(); } catch (e) { log("voice check failed:", e.message); asker = { who: null, how: "voice", why: "error" }; }
+  const seen = asker.who, key = seen ? museAccess()[seen.toLowerCase()] : null;
+  if (!seen && asker.how === "none") return "REFUSED: you cannot see a face you recognize right now. Say, in character, that you can only consult Muse for the master or the lady of the house while you can see them, and ask them to step in front of you. Do not guess an answer.";
+  if (!seen && asker.why === "too short") return "REFUSED: you could not hear them clearly enough to know their voice. Ask them, in character, to say it again a little closer, or to step in front of you. Do not guess an answer.";
+  if (!seen) return "REFUSED: you cannot see the speaker and you do not know their voice as someone allowed to consult Muse. Decline graciously in character, without hinting at any answer; if it is the master or the lady of the house, they may step in front of you. Do not guess an answer.";
+  if (!key) return `REFUSED: ${seen} is not allowed to use Muse. Decline graciously in character without saying why in detail, and do not guess or hint at the answer. Do not offer to ask anyone else.`;
+  const others = asker.others;
+  log("asking Muse for", seen, "by", asker.how);
+  const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);   // don't hang up while Muse thinks
+  try {
+    const r = await fetch("api/muse", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ who: key, asker: seen, question: String(question || "").slice(0, 1000) }) });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) { log("Muse failed:", d.error); return `FAILED: Muse could not be reached (${d.error || "no answer"}). Say so briefly in character and suggest trying again later.`; }
+    return `MUSE REPLIED (for ${seen}${asker.how === "voice" ? ", known by voice, not in view" : ""}): ${d.reply}\n\nPass this on in your own voice and manner, briefly.` + (others ? " Other people are in view, so leave out anything private or that would spoil a surprise, and offer to tell them later." : "");
+  } catch (e) { return "FAILED: Muse could not be reached. Say so briefly in character."; }
+  finally { clearInterval(keepAlive); }
+}
+
 const tools = {
   remember_fact: ({ person, fact }) => memory.rememberFact(person, fact),
   learn_face: ({ name }) => { S.who.add(name); return S.vision?.learn(name) ?? "the camera is off"; },
+  ask_muse: (args) => askMuse(args),
   forget_person: ({ name }) => memory.forgetPerson(name),
   set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
   note_to_self: ({ note }) => memory.noteToSelf(note),
@@ -105,7 +149,13 @@ async function boot() {
   const brain = config.brain === "auto" ? S.health.brain || "realtime" : config.brain;
   log("brain:", brain, "| memory model:", S.health.llm, "at", S.health.llmHost, "| backup:", S.health.backup ? "on" : "off");
   if (await memory.restore({ onlyIfEmpty: true })) log("memory restored from backup");
+  // The short mic memory for voice unlock only runs with the Muse upgrade on (the tablet is slow; don't pay for it otherwise).
+  S.startTape = () => { if (!S.tape) try { S.tape = new voiceid.MicTape(audioCtx, mic, 30); } catch (e) { log("mic tape failed:", e.message); } return S.tape; };
+  if (config.museOn) S.startTape();
+  // warm up the voice model in the background, so the first voice check isn't slow
+  if (config.museOn && config.voiceUnlock && Object.keys(memory.mem.voices || {}).length) setTimeout(() => voiceid.load().then(() => log("voice model ready")).catch((e) => log("voice model failed:", e.message)), 20000);
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
+    userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
     userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t }); if (S.voice.mode === "eavesdrop" && config.wakeNames.some((n) => t.toLowerCase().includes(n))) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t }); },
@@ -216,7 +266,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
@@ -252,7 +302,8 @@ $("set-save").onclick = () => {
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
-  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  if (config.museOn) S.startTape?.();
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };
@@ -381,6 +432,32 @@ $("set-mark").onclick = startMarking;
 $("set-unmark").onclick = async () => { clearRig(character.id); flash("Cleared. Reloading to look for the face again."); setTimeout(() => location.reload(), 800); };
 $("set-export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([memory.exportMemory()], { type: "application/json" })); a.download = "portrait-memory.json"; a.click(); };
 $("set-wipe").onclick = () => { if (confirm("Erase every face and memory?")) { memory.wipeMemory(); openSettings(); } };
+// ---- voice unlock: record a voiceprint (about 25 seconds of reading out loud)
+function showVoices() {
+  const v = memory.mem.voices || {}, names = Object.entries(v).map(([k, l]) => `${memory.voiceName(k)} (${l.length} recording${l.length > 1 ? "s" : ""})`);
+  $("voice-status").textContent = names.length ? "Voices " + pr("{she} know{s}") + ": " + names.join(", ") + ". Record again from across the room for better recognition there." : "No voices recorded yet.";
+}
+$("set-voicerec").onclick = async () => {
+  const name = $("set-voicename").value.trim();
+  if (!name) return flash("Type whose voice it is first (the name " + pr("{she} know{s}") + " them by).");
+  if (!S.startTape?.()) return flash("Wake " + pr("{her}") + " first (tap the painting), then record.");
+  if (S.voice?.open) await S.voice.stop("recording a voice");
+  const wasMuted = S.muted; S.muted = true; $("voicerec").hidden = false; $("voicerec-title").textContent = `${name}: read this out loud, at a normal volume`;
+  let cancelled = false; $("voicerec-cancel").onclick = () => { cancelled = true; };
+  const t0 = performance.now(), secs = 25;
+  voiceid.load().catch(() => {});                       // fetch the model while they read
+  for (let left = secs; left > 0 && !cancelled; left--) { $("voicerec-count").textContent = `Listening... ${left}`; await new Promise((r) => setTimeout(r, 1000)); }
+  try {
+    if (cancelled) return;
+    $("voicerec-count").textContent = "Learning the voice...";
+    const { samples, rate } = S.tape.since(t0);
+    const print = await voiceid.enroll(await voiceid.to16k(samples, rate));
+    memory.addVoice(name, print); saveConfig({ voiceUnlock: true }); $("set-voiceunlock").checked = true;
+    flash(`Learned ${name}'s voice.`); log("voice learned:", name);
+  } catch (e) { flash("Couldn't learn the voice: " + e.message); log("voice learn failed:", e.message); }
+  finally { $("voicerec").hidden = true; S.muted = wasMuted; showVoices(); }
+};
+$("set-voiceforget").onclick = () => { if (confirm("Forget every recorded voice?")) { memory.forgetVoices(); showVoices(); } };
 $("set-restore").onclick = async () => { flash((await memory.restore()) ? "Memory restored from backup." : "No backup found."); openSettings(); };
 $("set-tidy").onclick = async () => { flash("Tidying..."); try { flash((await memory.tidy(true)) ? "Memory tidied." : "Nothing to tidy yet."); } catch (e) { flash("Tidy failed: " + e.message); } openSettings(); };
 $("set-reset").onclick = () => { resetConfig(); openSettings(); };
@@ -391,7 +468,7 @@ $("splash").addEventListener("click", () => { if (!booted) { booted = true; boot
 if (new URLSearchParams(location.search).has("autostart")) { booted = true; boot(); }
 if (new URLSearchParams(location.search).has("demo")) startDemo();
 if (new URLSearchParams(location.search).has("settings")) openSettings();   // localhost:8787/?settings   // localhost:8787/?demo
-window.portraitDebug = { S, portrait, memory, config };
+window.portraitDebug = { S, portrait, memory, config, tools };
 
 // ---- updates: every few minutes, check whether a new version was deployed; reload when nobody is talking to her
 const UPDATE_EVERY = 5 * 60e3;
