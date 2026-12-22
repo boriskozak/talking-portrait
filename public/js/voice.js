@@ -3,6 +3,22 @@
 import { config } from "./config.js";
 
 export class Voice {
+  // Volume. Normally her voice plays through the <audio> element (the phone "call" path, with echo cancellation).
+  // For whisper levels below what the tablet's own volume can reach, "digital" routes it through a Web Audio gain
+  // instead and mutes the element: any level down to near silence. The mouth reads the stream directly either way.
+  setVolume(v, digital = false) { this.vol = v; this.digital = digital; this.routeOut(); }
+  routeOut() {
+    const v = this.vol ?? 1;
+    if (this.digital && this.remote) {
+      try {
+        if (!this.outGain) { this.outGain = this.audioCtx.createGain(); this.outGain.connect(this.audioCtx.destination); }
+        if (this.outSrcStream !== this.remote) { try { this.outSrc?.disconnect(); } catch {} this.outSrc = this.audioCtx.createMediaStreamSource(this.remote); this.outSrc.connect(this.outGain); this.outSrcStream = this.remote; }
+        this.outGain.gain.value = v; this.audioEl.muted = true; return;
+      } catch { /* fall back to the element */ }
+    }
+    try { this.outSrc?.disconnect(); } catch {} this.outSrc = null; this.outSrcStream = null;
+    this.audioEl.muted = false; this.audioEl.volume = Math.min(1, Math.max(0, v));
+  }
   constructor({ mic, audioEl, audioCtx, tools, on }) {
     Object.assign(this, { mic, audioEl, audioCtx, tools, on });
     this.pc = null; this.dc = null; this.open = false; this.mode = null; this.botSpeaking = false; this.lastActivity = 0; this.startedAt = 0;
@@ -17,7 +33,7 @@ export class Voice {
     if (!r.ok || !data.value) throw new Error(data.error || "could not get a session key");
     const pc = (this.pc = new RTCPeerConnection());
     pc.ontrack = (e) => {
-      this.audioEl.srcObject = e.streams[0]; this.audioEl.play().catch(() => {});
+      this.audioEl.srcObject = e.streams[0]; this.audioEl.play().catch(() => {}); this.remote = e.streams[0]; this.routeOut();
       try { this.analyser = this.audioCtx.createAnalyser(); this.analyser.fftSize = 2048; this.buf = new Uint8Array(2048); this.audioCtx.createMediaStreamSource(e.streams[0]).connect(this.analyser); } catch {}
     };
     for (const track of this.mic.getAudioTracks()) pc.addTrack(track, this.mic);

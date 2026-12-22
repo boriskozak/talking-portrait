@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-22 v10 (lookup test asks)";
+const BUILD = "2026-12-22 v11 (whisper volume)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -119,7 +119,7 @@ const tools = {
   forget_person: ({ name }) => memory.forgetPerson(name),
   set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
   note_to_self: ({ note }) => memory.noteToSelf(note),
-  set_volume: ({ level }) => { const v = Math.round(Math.min(100, Math.max(5, +level || 100)) / 5) * 5; saveConfig({ volume: v }); applyVolume(); return `volume is now ${v}%`; },
+  set_volume: ({ level }) => { const v = Math.round(Math.min(100, Math.max(1, +level || 100))); saveConfig({ volume: v }); applyVolume(); return `volume is now ${v}%`; },
   end_conversation: () => { setTimeout(() => endWhenQuiet(), 300); return "ok"; },
 };
 function endWhenQuiet(tries = 0) { if (S.voice.botSpeaking && tries < 40) return setTimeout(() => endWhenQuiet(tries + 1), 250); S.voice.stop("goodbye"); }
@@ -174,7 +174,7 @@ async function boot() {
   if (config.museOn) S.startTape();
   // warm up the voice model in the background, so the first voice check isn't slow
   if (config.museOn && config.voiceUnlock && Object.keys(memory.mem.voices || {}).length) setTimeout(() => voiceid.load().then(() => log("voice model ready")).catch((e) => log("voice model failed:", e.message)), 20000);
-  applyVolume();
+  applyVolume(); setTimeout(() => applyVolume(), 0);   // again once S.voice exists, so the first call is already at the saved level
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
@@ -476,11 +476,14 @@ $("set-wipe").onclick = () => { if (confirm("Erase every face and memory?")) { m
 function applyVolume(v = (config.volume ?? 100) / 100) {
   v = Math.min(1, Math.max(0, v));
   const fully = window.fully;
+  // Above FLOOR the tablet's own volume does the work. Below it (a whisper), the tablet stays at FLOOR and her voice is
+  // turned down digitally on top, on a curve, since hearing is logarithmic: 5% on the slider is about 1/40 of FLOOR.
+  const FLOOR = 0.3, quiet = v < FLOOR, digital = quiet ? (v / FLOOR) ** 2 : 1;
   if (fully?.setAudioVolume) {
-    try { for (const stream of [0, 3]) fully.setAudioVolume(Math.round(v * 100), stream); $("voice").volume = 1; S.voice?.setVolume?.(1); return "tablet"; }   // 0 = call, 3 = media
+    try { for (const stream of [0, 3]) fully.setAudioVolume(Math.round((quiet ? FLOOR : v) * 100), stream); $("voice").volume = 1; S.voice?.setVolume?.(digital, quiet); return quiet ? "tablet+digital" : "tablet"; }   // 0 = call, 3 = media
     catch (e) { log("Fully volume failed:", e.message); }
   }
-  $("voice").volume = v; S.voice?.setVolume?.(v); return "page";
+  $("voice").volume = v; S.voice?.setVolume?.(quiet ? digital : v, quiet); return "page";
 }
 $("set-volume").oninput = () => { $("volume-val").textContent = `${$("set-volume").value}%`; applyVolume(+$("set-volume").value / 100); };
 // ---- voice unlock: record a voiceprint (about 25 seconds of reading out loud)
