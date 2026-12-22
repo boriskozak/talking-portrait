@@ -58,6 +58,22 @@ does this; make a separate account without sudo if you'd rather Muse couldn't.
 Adding Hillary later: a second Pi paired to her Muse, run `pi-setup.sh` there, and merge its entry into the same `MUSE_BRIDGES` value: `{"boris": {...}, "hillary": {...}}`. Then set
 `Boris=boris, Hillary=hillary` in her settings.
 
+## Voice unlock (optional)
+
+With Muse on, she can also know an allowed person by voice when nobody she recognizes is in view, so Hillary can
+ask from the kitchen. Face OR voice, never both: a face she recognizes always decides (so a child standing in front
+of her can't be overruled by a voice), and only when no recognized face is in view does the voice decide.
+
+Set up: settings > type the name she knows the person by > Record voice > they read the card out loud for 25
+seconds. Record a second time from across the room for better recognition there (she keeps up to 3 recordings).
+The voiceprint is a list of 512 numbers kept with her other memories; the recording itself is never kept or sent.
+
+It runs on the tablet: a 30 MB CAM++ speaker model (VoxCeleb, Apache 2.0) on ONNX Runtime Web, served from her own
+Cloudflare and cached after the first use. Measured on LibriSpeech speakers through Chrome's microphone processing:
+the enrolled speaker scored 0.60 to 0.80 on 2.5-second questions, other speakers 0.18 or lower; she accepts at 0.45.
+In a simulated noisy, echoey room it turned away about 1 in 10 genuine questions and let in nobody else.
+A recording of the person's voice would probably fool it, just as a photo might fool the face check.
+
 ## Safety
 
 - Secrets live only on the box (`/etc/muse-bridge/secret`, readable by the gadget account only) and in

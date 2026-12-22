@@ -65,6 +65,9 @@
     <div><label>Device token</label><input type="text" id="set-token"></div>
     <div><label><input type="checkbox" id="set-museon"> Muse upgrade on ({she} ask{s} your Muse what {she} doesn't know)</label></div>
     <div><label>Who may ask Muse (name she knows them by = their Muse bridge), e.g. Boris=boris</label><input type="text" id="set-muse" placeholder="Boris=boris"><div id="muse-status" style="opacity:.7;font-size:13px"></div></div>
+    <div><label><input type="checkbox" id="set-voiceunlock"> Voice unlock for Muse: when nobody {she} recognize{s} is in view, know them by voice</label>
+      <div style="display:flex;gap:8px;align-items:center"><input type="text" id="set-voicename" placeholder="Whose voice (the name {she} knows them by)" style="flex:1"><button type="button" id="set-voicerec" style="margin:0">Record voice</button><button type="button" id="set-voiceforget" style="margin:0">Forget voices</button></div>
+      <div id="voice-status" style="opacity:.7;font-size:13px"></div></div>
     <div><label>Brain (applies after reload)</label><select id="set-brain"><option value="auto">whatever the server is set to</option><option value="realtime">OpenAI realtime voice (fast, can be interrupted)</option><option value="pipeline">pipeline: transcribe, think, speak (works with Muse)</option></select></div>
     <div><label><input type="checkbox" id="set-debug"> Show what {she} hear{s} and say{s}</label></div>
     <div><label><input type="checkbox" id="set-debugcam"> Show what {she} see{s} (camera, face box, where {she} look{s})</label></div>
@@ -75,6 +78,12 @@
   </div>
   <label>Who {she} {is}</label><textarea id="set-persona"></textarea>
   <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
+</div>
+<div id="voicerec" hidden style="position:fixed;inset:0;z-index:20;background:rgba(10,7,4,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vw;text-align:center">
+  <div style="color:#c9a24a;font-size:20px;margin-bottom:18px" id="voicerec-title">Read this out loud, at a normal volume</div>
+  <div style="font-size:26px;line-height:1.5;max-width:760px">Good evening, Lady Ruby. It's me. I'd like you to learn my voice, so you know it's me even when I'm in the kitchen. The dogs are asleep on the couch again, and somebody left the porch light on. What's on my calendar tomorrow, and what time is soccer practice? Thank you, that will be all.</div>
+  <div id="voicerec-count" style="margin-top:24px;font-size:22px;opacity:.85"></div>
+  <button type="button" id="voicerec-cancel" style="margin-top:18px">Cancel</button>
 </div>
 <script type="module" src="js/app.js"></script>
 </body>
