@@ -19,6 +19,8 @@ const portrait = new PaintedPortrait($("painting"), character.image, character.r
 if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.json);
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
+// Bump on every change, so you can tell from her settings which build the tablet is running.
+const BUILD = "2026-12-22 v4 (web lookups, real volume)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -305,7 +307,7 @@ function openSettings() {
     row.children[2].onclick = () => { memory.forgetPerson(person.name); openSettings(); };
     $("people").appendChild(row);
   }
-  $("usage").textContent = `Talk time today: ${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes. Diary pages: ${memory.mem.diary.length}. Thinking model: ${S.health.llm || "?"} at ${S.health.llmHost || "?"}. Backup: ${S.health.backup ? "on" : "off"}.`;
+  $("usage").textContent = `Talk time today: ${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes. Diary pages: ${memory.mem.diary.length}. Thinking model: ${S.health.llm || "?"} at ${S.health.llmHost || "?"}. Backup: ${S.health.backup ? "on" : "off"}. Version: ${BUILD}.`;
   $("sheet").textContent = memory.mem.sheet || pr("Nothing yet. This fills in after {his} first nightly tidy.");
   $("diary").textContent = memory.mem.diary.slice(-6).reverse().map((d) => `${new Date(d.t).toLocaleDateString()} with ${d.who.join(", ") || "someone"}: ${d.text}`).join("\n") || "No conversations yet.";
 }
