@@ -4,6 +4,8 @@ Current lightweight design for the **Samsung Galaxy Tab A8 10.5 (SM-X200)** in p
 
 Four gold decorative rails, two lightweight carriers, two removable ribbed backs, and 16 solid press-fit ornament keys. Carriers join with dovetails and shallow catches; backs clip on. Frame assembly needs no screws or glue. Wall anchors are separate.
 
+[Interactive 3D assembly guide](https://lady-ruby-assembly-boris.bkozak.chatgpt.site): rotate, zoom, replay individual steps and check off your progress. The hosted copy is owner-private; the source is in `public/assembly.html` and `public/assembly/`.
+
 ![Assembly steps](previews/Ruby-Assembly-Steps.jpg)
 
 ## Files and print order

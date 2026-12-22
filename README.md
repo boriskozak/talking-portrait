@@ -10,6 +10,10 @@ With sound (26 seconds):
 
 https://github.com/user-attachments/assets/3173a940-23fe-437d-8123-3d0a6dc99c91
 
+### Assemble the printed frame
+
+[Open the interactive 3D assembly guide](https://lady-ruby-assembly-boris.bkozak.chatgpt.site) — rotate the actual parts, play eight assembly steps, inspect joints and keep a local checklist. [Print files and written instructions](frame/README.md). The same guide is served at `/assembly.html` by this app.
+
 ### Expressions and glances
 
 Painted face frames layer over the portrait for blinks, mouth shapes, glances and moods. She picks a mood to suit what she is saying, then drifts back to neutral.
