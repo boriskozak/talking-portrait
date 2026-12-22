@@ -8,6 +8,8 @@ Standard library only. Locked with a long random secret that lives only on this 
 
     POST /ask   Authorization: Bearer <secret>   {"question": "...", "asker": "Boris"}
              -> {"ok": true, "reply": "..."}  or  {"ok": false, "error": "..."}
+    POST /<name>/ask                             the same, for a second Muse gadget on this box (add-gadget.sh NAME),
+                                                 with its own secret and its own gadget socket
     GET  /health                                 -> {"ok": true}   (no secret needed, says nothing else)
 """
 import hmac, json, os, secrets, socket, sys, threading, time
@@ -16,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(os.environ.get("MUSE_BRIDGE_PORT", "8790"))
 SOCKET = os.environ.get("MUSEGADGET_SOCKET", "/run/musegadget/musegadget.sock")
 SECRET_FILE = os.environ.get("MUSE_BRIDGE_SECRET_FILE", "/etc/muse-bridge/secret")
+GADGETS_DIR = os.environ.get("MUSE_BRIDGE_GADGETS_DIR", os.path.join(os.path.dirname(SECRET_FILE), "gadgets"))
+import re
+NAME_RE = re.compile(r"[a-z0-9_-]{1,32}")
 SESSION_ID = os.environ.get("MUSE_BRIDGE_SESSION", "lady-ruby")   # a side chat, so her questions stay out of the main chat
 WAIT_S = int(os.environ.get("MUSE_BRIDGE_WAIT", "90"))
 MAX_QUESTION = 1000
@@ -34,13 +39,31 @@ def load_secret(create=False):
     with os.fdopen(fd, "w") as f: f.write(s + "\n")
     return s
 
-def ask_muse(question, asker):
+def gadget(name):
+    """Socket and secret for an extra gadget, from GADGETS_DIR/<name>.json, or None."""
+    if not NAME_RE.fullmatch(name): return None
+    try:
+        g = json.load(open(os.path.join(GADGETS_DIR, name + ".json")))
+        return g if isinstance(g.get("socket"), str) and isinstance(g.get("secret"), str) and len(g["secret"]) >= 32 else None
+    except (OSError, ValueError):
+        return None
+
+def add_gadget(name):
+    if not NAME_RE.fullmatch(name): sys.exit("Use a short lowercase name, like hillary")
+    os.makedirs(GADGETS_DIR, mode=0o700, exist_ok=True)
+    path = os.path.join(GADGETS_DIR, name + ".json")
+    g = gadget(name) or {"socket": f"/run/musegadget-{name}/musegadget.sock", "secret": secrets.token_urlsafe(36)}
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f: json.dump(g, f)
+    return g
+
+def ask_muse(question, asker, sock=SOCKET):
     framing = (f"(From the talking portrait on the wall at home. {asker} is asking out loud and the answer will be "
                f"spoken aloud in the room, so keep it short, plain and speakable: two or three sentences, no lists or links.)\n\n")
     req = {"message": framing + question, "session_id": SESSION_ID, "wait": WAIT_S}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(WAIT_S + 30)
-        s.connect(SOCKET)
+        s.connect(sock)
         s.sendall(json.dumps(req).encode() + b"\n")
         reply = json.loads(s.makefile("rb").readline() or b"{}")
     if not reply.get("ok"):
@@ -52,7 +75,7 @@ def ask_muse(question, asker):
 
 class Handler(BaseHTTPRequestHandler):
     secret = ""
-    hits = []
+    hits = {}
     lock = threading.Lock()
     server_version = "muse-bridge"
 
@@ -67,14 +90,20 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True}) if self.path == "/health" else self._send(404, {"ok": False})
 
     def do_POST(self):
-        if self.path != "/ask": return self._send(404, {"ok": False})
+        if self.path == "/ask":
+            route, secret, sock = "", self.secret, SOCKET
+        else:
+            parts = self.path.strip("/").split("/")
+            g = gadget(parts[0]) if len(parts) == 2 and parts[1] == "ask" else None
+            if not g: return self._send(404, {"ok": False})
+            route, secret, sock = parts[0], g["secret"], g["socket"]
         auth = self.headers.get("authorization", "")
-        if not hmac.compare_digest(auth.encode(), f"Bearer {self.secret}".encode()):
+        if not hmac.compare_digest(auth.encode(), f"Bearer {secret}".encode()):
             time.sleep(1); return self._send(401, {"ok": False, "error": "bad secret"})
         with self.lock:
-            now = time.time(); Handler.hits = [t for t in Handler.hits if now - t < 60]
-            if len(Handler.hits) >= PER_MINUTE: return self._send(429, {"ok": False, "error": "too many questions, wait a minute"})
-            Handler.hits.append(now)
+            now = time.time(); hits = Handler.hits[route] = [t for t in Handler.hits.get(route, []) if now - t < 60]
+            if len(hits) >= PER_MINUTE: return self._send(429, {"ok": False, "error": "too many questions, wait a minute"})
+            hits.append(now)
         try:
             n = int(self.headers.get("content-length", "0"))
             body = json.loads(self.rfile.read(min(n, 8192)) or b"{}")
@@ -84,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
         asker = str(body.get("asker", "someone")).strip()[:40] or "someone"
         if not question: return self._send(400, {"ok": False, "error": "no question"})
         try:
-            reply, err = ask_muse(question, asker)
+            reply, err = ask_muse(question, asker, sock)
         except OSError as e:
             return self._send(503, {"ok": False, "error": f"the Muse gadget service is not reachable ({e.__class__.__name__})"})
         self._send(200, {"ok": True, "reply": reply} if reply else {"ok": False, "error": err})
@@ -97,6 +126,8 @@ def main():
         print("Copy this one line into Cloudflare (see README), then keep it nowhere else:\n")
         print(s)
         return
+    if "--add-gadget" in sys.argv:
+        add_gadget(sys.argv[sys.argv.index("--add-gadget") + 1]); return
     if "--print-secret" in sys.argv:
         print(load_secret()); return
     Handler.secret = load_secret()
