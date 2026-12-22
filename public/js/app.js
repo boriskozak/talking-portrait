@@ -1,3 +1,4 @@
+import { setupSettings } from "./settings-ui.js";
 import { config, saveConfig, resetConfig, applyCharacter } from "./config.js";
 import { PaintedPortrait, rigFromTaps } from "./painted.js";
 import { loadCharacter, saveRig, clearRig, guessRig, pickOutfit, loadOutfitImages, saveOutfit } from "./characters.js";
@@ -8,6 +9,7 @@ import * as memory from "./memory.js";
 import * as voiceid from "./voiceid.js";
 
 const $ = (id) => document.getElementById(id);
+const settingsUI = setupSettings();
 // Load the painting before anything else. If the face hasn't been found or marked yet, she still shows,
 // with a guessed face, and settings offers "Mark the face".
 let character;
@@ -20,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-22 v4 (web lookups, real volume)";
+const BUILD = "2026-12-22 v5";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -304,14 +306,17 @@ function openSettings() {
     const row = document.createElement("div"); row.className = "row";
     row.innerHTML = `<b></b><span></span><button>Forget</button>`;
     row.children[0].textContent = person.name; row.children[1].textContent = `${person.facts.length} notes, ${(memory.mem.faces[person.name.toLowerCase()] || []).length} face samples`;
-    row.children[2].onclick = () => { memory.forgetPerson(person.name); openSettings(); };
+    row.children[2].onclick = () => { if (confirm(`Forget ${person.name} and their saved notes and face?`)) { memory.forgetPerson(person.name); openSettings(); } };
     $("people").appendChild(row);
   }
-  $("usage").textContent = `Talk time today: ${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes. Diary pages: ${memory.mem.diary.length}. Thinking model: ${S.health.llm || "?"} at ${S.health.llmHost || "?"}. Backup: ${S.health.backup ? "on" : "off"}. Version: ${BUILD}.`;
+  $("usage").textContent = `${memory.minutesToday().toFixed(1)} of ${config.dailyMinutes} minutes used today · ${memory.mem.diary.length} diary entries`;
+  settingsUI.open(BUILD, `Thinking model: ${S.health.llm || "not connected"}. Backup: ${S.health.backup ? "on" : "off"}.`);
   $("sheet").textContent = memory.mem.sheet || pr("Nothing yet. This fills in after {his} first nightly tidy.");
   $("diary").textContent = memory.mem.diary.slice(-6).reverse().map((d) => `${new Date(d.t).toLocaleDateString()} with ${d.who.join(", ") || "someone"}: ${d.text}`).join("\n") || "No conversations yet.";
 }
 $("set-save").onclick = () => {
+  if (!settingsUI.validate()) return;
+  settingsUI.saved();
   const newChar = $("set-character").value.trim() || "ruby";
   if (newChar !== config.character) {        // a new character brings its own name, wake names and persona
     saveConfig({ character: newChar, characterName: undefined, wakeNames: undefined, persona: undefined }); location.reload(); return;
@@ -326,7 +331,7 @@ $("set-save").onclick = () => {
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
 };
-$("set-close").onclick = () => { $("settings").hidden = true; applyVolume(); };
+$("set-close").onclick = () => { if (!settingsUI.close()) return; $("settings").hidden = true; applyVolume(); };
 function applyDebugCam() { $("debugcam").hidden = !config.debugCam; if (S.vision) S.vision.debugCanvas = config.debugCam ? $("debugcam") : null; }
 function applyCamera() { if (S.vision) S.vision.setRotate(config.camRotate, config.camFlip, config.camCenter); }
 $("set-camcenter").onclick = () => {
@@ -402,7 +407,7 @@ function talk(dt, amount) {
 $("set-demo").onclick = startDemo;
 // laptop shortcuts: S opens settings, D toggles the silent demo
 addEventListener("keydown", (e) => {
-  if (e.target.matches?.("input, textarea, select")) return;
+  if (!$("settings").hidden || e.target.matches?.("input, textarea, select")) return;
   if (e.key === "s" || e.key === "S") openSettings();
   if (e.key === "d" || e.key === "D") S.demo ? stopDemo() : startDemo();
 });
@@ -493,7 +498,7 @@ $("set-voicerec").onclick = async () => {
 $("set-voiceforget").onclick = () => { if (confirm("Forget every recorded voice?")) { memory.forgetVoices(); showVoices(); } };
 $("set-restore").onclick = async () => { flash((await memory.restore()) ? "Memory restored from backup." : "No backup found."); openSettings(); };
 $("set-tidy").onclick = async () => { flash("Tidying..."); try { flash((await memory.tidy(true)) ? "Memory tidied." : "Nothing to tidy yet."); } catch (e) { flash("Tidy failed: " + e.message); } openSettings(); };
-$("set-reset").onclick = () => { resetConfig(); openSettings(); };
+$("set-reset").onclick = () => { if (confirm("Reset device settings to their defaults?")) { resetConfig(); openSettings(); } };
 
 // Browsers need one touch before they allow sound and the microphone. Kiosk browsers can skip this.
 let booted = false;
@@ -508,7 +513,7 @@ const UPDATE_EVERY = 5 * 60e3;
 let appSig = null, updatePending = false;
 async function versionSignature() {
   const base = `characters/${character.id}/`;
-  const files = ["index.html", ...["app", "painted", "vision", "voice", "memory", "config", "characters", "cascade"].map((m) => `js/${m}.js`),
+  const files = ["index.html", "settings.css", "js/settings-ui.js", ...["app", "painted", "vision", "voice", "memory", "config", "characters", "cascade"].map((m) => `js/${m}.js`),
     base + "character.json", character.meta.face ? base + character.meta.face : null, character.meta.face ? base + character.meta.face.replace(/[^/]*$/, "atlas.png") : null,
     character.outfit?.image ? base + character.outfit.image : null].filter(Boolean);
   const parts = await Promise.all(files.map(async (f) => {
