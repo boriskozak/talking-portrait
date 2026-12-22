@@ -16,16 +16,16 @@ Questions go to a side chat called `lady-ruby`, so they stay out of your main Mu
 - A Muse SDK token from gadgets.muse.ai (Account > SDK tokens).
 - The Muse app on your phone, with Settings > Devices > Developer mode > Allow community devices on.
 - A free Tailscale account (gives the bridge a private https address the worker can reach).
-- On your Mac: Node (for `npx wrangler`).
+- On your computer (Mac or Windows): Node from nodejs.org (for `npx wrangler`), and a microSD card reader.
 
 The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to pair it with your phone.
 
 ## Setup, about 30 minutes
 
-1. **Flash the card (Mac).** Raspberry Pi Imager > device Raspberry Pi Zero 2 W > OS Raspberry Pi OS Lite
+1. **Flash the card (Mac or Windows).** Raspberry Pi Imager > device Raspberry Pi Zero 2 W > OS Raspberry Pi OS Lite
    (64-bit). Edit settings: hostname `ruby-muse`, a username and password, your Wi-Fi, and on the Services
    tab turn on SSH with password login. Write, put the card in the Pi, plug it in, wait 3 minutes.
-2. **Run the setup (Pi, over SSH from the Mac).**
+2. **Run the setup (Pi, over SSH from your computer; on Windows use PowerShell, ssh is built in).**
 
    ```
    ssh YOURNAME@ruby-muse.local
@@ -36,7 +36,7 @@ The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to p
    when it asks; it stays hidden and stays on the Pi), then pairing: in the Muse app, Settings > Devices >
    Add Device, pick `MuseGadgetXXXXXX`, keep your phone near the Pi. Then it installs the bridge and shares
    it over Tailscale Funnel (the first time, Tailscale prints a link to turn Funnel on; open it).
-3. **Send the address and secret to Cloudflare (Mac, in a new terminal).** Nothing to copy by hand:
+3. **Send the address and secret to Cloudflare (your computer, in a new terminal or PowerShell window).** Nothing to copy by hand:
 
    ```
    npx wrangler login
@@ -45,6 +45,8 @@ The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to p
 
 4. **Portrait.** In her settings, "Who may ask Muse": `Boris=boris` (the name she knows you by = the
    name in that command). Save.
+
+If `ruby-muse.local` doesn't resolve (some Windows setups), use the Pi's IP address from your router's app instead.
 
 Running `pi-setup.sh` again is safe: finished steps skip themselves. `sudo musegadget pair` reopens pairing,
 `sudo musegadget doctor` checks the Muse side, `systemctl status muse-bridge` checks the bridge.

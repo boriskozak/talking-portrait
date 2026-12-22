@@ -23,6 +23,6 @@ tailscale funnel --bg 8790 && echo "Shared over Tailscale Funnel."
 HOST="$(tailscale status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
 echo
 echo "Bridge address: https://$HOST"
-echo "Send it to Cloudflare from your Mac (nothing to copy by hand):"
+echo "Send it to Cloudflare from your computer (nothing to copy by hand):"
 echo "  ssh $(hostname).local muse-bridge-config boris | npx wrangler secret put MUSE_BRIDGES --name talking-portrait"
 echo "(Or print the value here with: muse-bridge-config boris)"
