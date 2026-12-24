@@ -22,8 +22,8 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-24 v12 (wake words, Muse name)";
-const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
+const BUILD = "2026-12-24 v13 (greets you every time you stop by)";
+const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
 const PRON = { she: { she: "she", her: "her", his: "her", is: "is", has: "has", s: "s" }, he: { she: "he", her: "him", his: "his", is: "is", has: "has", s: "s" }, they: { she: "they", her: "them", his: "their", is: "are", has: "have", s: "" } };
@@ -132,8 +132,8 @@ async function converse(reason) {
   try {
     const present = S.vision?.name || null;
     S.lines = []; S.who = new Set(present ? [present] : []);
-    if (present) { memory.sawPerson(present); S.lastGreet[present] = Date.now(); }
-    S.lastGreet._any = Date.now();
+    if (present) { memory.sawPerson(present); S.lastGreet[present] = Date.now(); S.fresh[present] = false; }
+    S.lastGreet._any = Date.now(); S.fresh._any = false;
     portrait.setAwake(true); portrait.setExpression(reason === "tap" ? "surprised" : "warm");
     await S.voice.start({ instructions: memory.buildInstructions({ present, reason, weather: S.weather, dark: S.vision && S.vision.light < 0.08 }) });
     log("conversation started:", reason, present || "unknown");
@@ -225,11 +225,14 @@ async function boot() {
     if (rms < S.floor * 2) S.floor = S.floor * 0.995 + rms * 0.005;
     S.speechMs = rms > Math.max(S.floor * 3.2, 0.012) ? S.speechMs + dt * 1000 : Math.max(0, S.speechMs - dt * 500);
 
+    // Greet people whenever they stop by: someone who has been out of view for 30 seconds or more counts as arriving.
+    const seenNow = v?.main && Date.now() - (v.main.at || 0) < 1500;
+    if (seenNow) { const k = v.name || "_any"; if (Date.now() - (S.lastSeen[k] || 0) > 30e3) S.fresh[k] = true; S.lastSeen[k] = Date.now(); }
     if (!S.voice.open && !S.busy && !S.muted) {
       const facing = v?.main && v.main.size > 0.16;
       S.faceSince = facing ? S.faceSince || Date.now() : 0;
-      const who = v?.name || "_any", greetedAgo = Date.now() - (S.lastGreet[who] || 0);
-      if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && greetedAgo > 20 * 60e3 && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
+      const who = v?.name || "_any";
+      if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && S.fresh[who] && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
       else if (config.wakeMode === "name" && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
     }
     // hang up when the room goes quiet
