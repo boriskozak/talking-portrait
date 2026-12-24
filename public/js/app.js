@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-22 v11 (whisper volume)";
+const BUILD = "2026-12-24 v12 (wake words, Muse name)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -76,24 +76,25 @@ async function whoIsAsking() {
   if (!key && r.close) { const order = Object.keys(museAccess()); key = r.close.map((k) => [k, order.indexOf(memory.voiceName(k).toLowerCase())]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0]?.[0] || null; }
   return { who: key ? memory.voiceName(key) : null, how: "voice", why: key ? "match" : r.why, others: (v?.count || 0) > 0 };
 }
+const MN = () => config.museName || "Muse";   // what she calls the Muse out loud (Hillary's is Squireel)
 async function askMuse({ question }) {
-  if (!config.museOn) return "REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult Muse right now, and answer only from what you already know.";
+  if (!config.museOn) return `REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult ${MN()} right now, and answer only from what you already know.`;
   let asker;
   try { asker = await whoIsAsking(); } catch (e) { log("voice check failed:", e.message); asker = { who: null, how: "voice", why: "error" }; }
   const seen = asker.who, key = seen ? museAccess()[seen.toLowerCase()] : null;
-  if (!seen && asker.how === "none") return "REFUSED: you cannot see a face you recognize right now. Say, in character, that you can only consult Muse for the master or the lady of the house while you can see them, and ask them to step in front of you. Do not guess an answer.";
+  if (!seen && asker.how === "none") return `REFUSED: you cannot see a face you recognize right now. Say, in character, that you can only consult ${MN()} for the master or the lady of the house while you can see them, and ask them to step in front of you. Do not guess an answer.`;
   if (!seen && asker.why === "too short") return "REFUSED: you could not hear them clearly enough to know their voice. Ask them, in character, to say it again a little closer, or to step in front of you. Do not guess an answer.";
-  if (!seen) return "REFUSED: you cannot see the speaker and you do not know their voice as someone allowed to consult Muse. Decline graciously in character, without hinting at any answer; if it is the master or the lady of the house, they may step in front of you. Do not guess an answer.";
-  if (!key) return `REFUSED: ${seen} is not allowed to use Muse. Decline graciously in character without saying why in detail, and do not guess or hint at the answer. Do not offer to ask anyone else.`;
+  if (!seen) return `REFUSED: you cannot see the speaker and you do not know their voice as someone allowed to consult ${MN()}. Decline graciously in character, without hinting at any answer; if it is the master or the lady of the house, they may step in front of you. Do not guess an answer.`;
+  if (!key) return `REFUSED: ${seen} is not allowed to consult ${MN()}. Decline graciously in character without saying why in detail, and do not guess or hint at the answer. Do not offer to ask anyone else.`;
   const others = asker.others;
   log("asking Muse for", seen, "by", asker.how);
   const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);   // don't hang up while Muse thinks
   try {
     const r = await fetch("api/muse", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ who: key, asker: seen, question: String(question || "").slice(0, 1000) }) });
     const d = await r.json().catch(() => ({}));
-    if (!d.ok) { log("Muse failed:", d.error); return `FAILED: Muse could not be reached (${d.error || "no answer"}). Say so briefly in character and suggest trying again later.`; }
+    if (!d.ok) { log("Muse failed:", d.error); return `FAILED: ${MN()} could not be reached (${d.error || "no answer"}). Say briefly, in character, that you can't reach ${MN()} right now, and suggest trying again later.`; }
     return `MUSE REPLIED (for ${seen}${asker.how === "voice" ? ", known by voice, not in view" : ""}): ${d.reply}\n\nPass this on in your own voice and manner, briefly.` + (others ? " Other people are in view, so leave out anything private or that would spoil a surprise, and offer to tell them later." : "");
-  } catch (e) { return "FAILED: Muse could not be reached. Say so briefly in character."; }
+  } catch (e) { return `FAILED: ${MN()} could not be reached. Say briefly, in character, that you can't reach ${MN()} right now.`; }
   finally { clearInterval(keepAlive); }
 }
 
@@ -140,6 +141,9 @@ async function converse(reason) {
   S.busy = false;
 }
 
+// Her name in a transcript: punctuation ignored ("Hey, Mo." counts) and whole words only ("hey mom" is not "hey mo").
+const words = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
+const heardName = (t) => config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n)));
 async function eavesdrop() {
   if (S.busy || S.muted || S.voice.open || overBudget()) return;
   S.busy = true;
@@ -178,7 +182,7 @@ async function boot() {
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
-    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t }); if (S.voice.mode === "eavesdrop" && config.wakeNames.some((n) => t.toLowerCase().includes(n))) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
+    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t }); if (S.voice.mode === "eavesdrop" && heardName(t)) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t }); },
     error: (m) => log("error:", m),
     closed: (why, secs) => { memory.addSeconds(secs); S.lastConvoEnd = Date.now(); $("dot-mic").className = "dot"; portrait.setAwake(false); portrait.setMouth(0); portrait.setExpression("neutral"); log("conversation ended:", why || "", Math.round(secs) + "s");
@@ -287,7 +291,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-musename").value = config.museName || "Muse"; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
@@ -326,7 +330,7 @@ $("set-save").onclick = () => {
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
-  saveConfig({ wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), volume: +$("set-volume").value || 100, museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  saveConfig({ museName: $("set-musename").value.trim() || "Muse", wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), volume: +$("set-volume").value || 100, museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
   if (config.museOn) S.startTape?.();
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();
