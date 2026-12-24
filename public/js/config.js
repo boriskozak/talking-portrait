@@ -14,6 +14,7 @@ const DEFAULTS = {
   debug: false,
   volume: 100,                 // her speaking volume, percent of the tablet's own (leave the hardware volume all the way up)
   museOn: false,               // the Muse upgrade switch. Off: she never offers or uses Muse, whatever else is set.
+  museName: "Muse",            // what she calls the Muse assistant (Hillary's is Squireel)
   museAccess: "",
   voiceUnlock: false,          // with Muse on: when nobody she recognizes is in view, recognize the speaker by voice instead (face OR voice, never both)             // who may ask Muse through her, by the name she knows them by: "Boris=boris, Hillary=hillary" (the part after = names the server's bridge)
   camRotate: "auto",          // camera picture: "auto", or 0 / 90 / 180 / 270 if her tablet hands the page a sideways picture
