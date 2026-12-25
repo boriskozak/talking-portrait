@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v18 (say it in one breath)";
+const BUILD = "2026-12-25 v19 (hears you across the room)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -270,7 +270,7 @@ async function boot() {
     micAn.getByteTimeDomainData(mbuf); let s = 0; for (let i = 0; i < mbuf.length; i++) { const x = (mbuf[i] - 128) / 128; s += x * x; }
     const rms = Math.sqrt(s / mbuf.length); S.micLevel = rms;
     if (rms < S.floor * 2) S.floor = S.floor * 0.995 + rms * 0.005;
-    S.speechMs = rms > Math.max(S.floor * 3.2, 0.012) ? S.speechMs + dt * 1000 : Math.max(0, S.speechMs - dt * 500);
+    S.speechMs = rms > Math.max(S.floor * 2.4, 0.005) ? S.speechMs + dt * 1000 : Math.max(0, S.speechMs - dt * 500);   // low bar: across-the-room voices count
 
     // Greet people whenever they stop by: someone who has been out of view for 30 seconds or more counts as arriving.
     const seenNow = v?.main && Date.now() - (v.main.at || 0) < 1500;
