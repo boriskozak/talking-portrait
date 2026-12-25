@@ -28,7 +28,7 @@ export class Voice {
   async start({ instructions, eavesdrop = false, kickoff = true }) {
     await this.stop();
     this.mode = eavesdrop ? "eavesdrop" : "talk"; this.startedAt = this.lastActivity = Date.now();
-    const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn }) });
+    const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn, smart: !!config.smart }) });
     const data = await r.json();
     if (!r.ok || !data.value) throw new Error(data.error || "could not get a session key");
     const pc = (this.pc = new RTCPeerConnection());
@@ -72,7 +72,7 @@ export class Voice {
       case "response.function_call_arguments.done": {
         let args = {}; try { args = JSON.parse(ev.arguments || "{}"); } catch {}
         this.toolsRunning = (this.toolsRunning || 0) + 1;
-        let out; try { out = await this.tools[ev.name]?.(args); } catch (e) { out = "error: " + e.message; }
+        let out; try { out = await this.tools[ev.name]?.(args); } catch (e) { out = "error: " + e.message; } this.on.tool?.(ev.name, args, out);
         this.toolsRunning--;
         if (!this.open) break;                         // she hung up while the tool was working
         this.send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: ev.call_id, output: String(out ?? "ok") } });

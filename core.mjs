@@ -11,6 +11,8 @@ export const TOOLS = [
     parameters: { type: "object", properties: { mood: { type: "string", enum: ["neutral", "amused", "surprised", "skeptical", "warm", "sleepy", "stern", "exasperated"] } }, required: ["mood"] } },
   { type: "function", name: "look_up", description: "ALWAYS use this for news and headlines, sports scores and games, and anything else current. Looks it up on the web: anything current or public that you cannot know yourself, such as sports scores and schedules, news and headlines, opening hours, prices, film times, facts about the world since your youth. Call it on your own whenever someone asks about such things; anyone in the household may use it. Before calling, say one short in-character line such as 'Let me consult the morning papers.' Then pass the answer on briefly in your own voice. Not for personal matters (calendars, plans, messages).",
     parameters: { type: "object", properties: { query: { type: "string", description: "what to find out, as a full question, with names and places spelled out (e.g. 'Philadelphia Eagles game score today')" } }, required: ["query"] } },
+  { type: "function", name: "switch_character", description: "Hand the frame to another portrait when someone asks (for example 'change to George', 'can we talk to Mo', 'bring back Lady Ruby'). Say a one-line in-character farewell first. Portraits: Lady Ruby, George, Mo.",
+    parameters: { type: "object", properties: { character: { type: "string", description: "Lady Ruby, George or Mo" } }, required: ["character"] } },
   { type: "function", name: "set_volume", description: "Change how loudly you speak when someone asks you to speak up or be quieter. level is 1 to 100 (percent of the frame's full volume); 3 is a whisper, 15 is quiet, 50 is normal.",
     parameters: { type: "object", properties: { level: { type: "number" } }, required: ["level"] } },
   { type: "function", name: "note_to_self", description: "Record a small change in your own character: an opinion formed, a running joke, a habit. This is how you grow over time.",
@@ -78,7 +80,8 @@ const pickVoice = (env, v) => (VOICES.includes(v) ? v : env.VOICE || "marin");
 export function sessionConfig(env, body) {
   return {
     type: "realtime",
-    model: env.REALTIME_MODEL || "gpt-realtime-2.1-mini",
+    // Listening for her name always uses the cheap model; conversations use the bigger one when the frame asks for it.
+    model: body.smart === true && !body.eavesdrop ? env.REALTIME_MODEL_SMART || "gpt-realtime-2.1" : env.REALTIME_MODEL || "gpt-realtime-2.1-mini",
     instructions: String(body.instructions || "").slice(0, 20000),
     output_modalities: ["audio"],
     max_output_tokens: 600,                                         // a safety cap so she can never ramble for minutes
@@ -149,6 +152,25 @@ export async function handleApi(request, env) {
     if (!env.STORE) return json({ error: "no backup storage configured" }, 501);
     if (request.method === "GET") { const v = await env.STORE.get(); return v ? new Response(v, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) : json({ empty: true }); }
     if (request.method === "PUT") { const text = await request.text(); if (text.length > 4e6) return json({ error: "too large" }, 413); try { JSON.parse(text); } catch { return json({ error: "not valid JSON" }, 400); } await env.STORE.put(text); return json({ ok: true, bytes: text.length }); }
+  }
+  // Transcripts (for debugging): one record per conversation, kept 30 days, read back with the device token.
+  if (url.pathname === "/api/transcript" && request.method === "POST") {
+    if (!env.TRANSCRIPTS) return json({ ok: false, error: "no storage" }, 501);
+    const text = await request.text(); if (text.length > 200e3) return json({ ok: false, error: "too large" }, 413);
+    let rec; try { rec = JSON.parse(text); } catch { return json({ ok: false, error: "bad json" }, 400); }
+    const at = new Date(Number(rec.startedAt) || Date.now());
+    await env.TRANSCRIPTS.put(`t:${at.toISOString().slice(0, 10)}:${at.getTime()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify(rec));
+    return json({ ok: true });
+  }
+  if (url.pathname === "/api/transcripts" && request.method === "GET") {
+    if (!env.TRANSCRIPTS) return json({ ok: false, error: "no storage" }, 501);
+    const days = Math.min(30, Math.max(1, Number(url.searchParams.get("days")) || 2)), out = [];
+    for (let i = 0; i < days; i++) {
+      const day = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      for (const key of await env.TRANSCRIPTS.list(`t:${day}:`)) { const v = await env.TRANSCRIPTS.get(key); if (v) try { out.push(JSON.parse(v)); } catch {} }
+    }
+    out.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+    return json({ ok: true, conversations: out });
   }
   if (url.pathname === "/api/lookup" && request.method === "POST") {
     const body = await request.json().catch(() => ({}));
