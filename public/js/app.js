@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v26 (hangs up when you walk away, say bye, or tap)";
+const BUILD = "2026-12-25 v27 (power saver in an empty room)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -334,7 +334,10 @@ async function boot() {
       else if (idle > limit || Date.now() - S.voice.startedAt > 12 * 60e3) { log("hanging up:", v?.main ? "quiet" : "nobody in front"); S.voice.stop("quiet"); }
     }
     portrait.tick(now / 1000, dt);
-    requestAnimationFrame(frame);
+    // Power saver: full speed while someone's around or she's talking, 20 frames a second in an empty room
+    // (her slow breathing and blinks look the same, and the tablet stays cooler and charges).
+    const empty = !S.voice.open && !S.voice.connecting && Date.now() - (S.vision?.lastFaceAt || 0) > 60e3 && Date.now() - (S.vision?.motion?.at || 0) > 5000;
+    if (empty) setTimeout(() => requestAnimationFrame(frame), 40); else requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
