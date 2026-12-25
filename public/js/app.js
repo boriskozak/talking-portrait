@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v27 (power saver in an empty room)";
+const BUILD = "2026-12-25 v28 (stays asleep after goodbye)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -177,7 +177,10 @@ async function converse(reason) {
 
 // Her name in a transcript: punctuation ignored ("Hey, Mo." counts) and whole words only ("hey mom" is not "hey mo").
 const words = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
-const heardName = (t) => config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n)));
+// The transcriber sometimes "hears" its own hint (the list of her names) in a quiet clip, which used to wake her
+// right after a goodbye. Real people don't rattle off two of her name variants, or the hint's own wording.
+const echoOfHint = (t) => /addressing a talking portrait|names that may be said/i.test(t) || config.wakeNames.filter((n) => words(n).trim() && words(t).includes(words(n))).length >= 2;
+const heardName = (t) => { if (echoOfHint(t)) { log("ignored (transcriber echo):", t.slice(0, 80)); return false; } return config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n))); };
 // She heard her name (in the listening session, or in the pre-roll clip): perk up and answer.
 function wake(t, early = false) {
   if (S.voice.mode !== "eavesdrop") return early && justTapped() && askedBeforeTap(t);
@@ -203,6 +206,10 @@ async function hearPreroll() {
   if (!S.tape || S.voice.mode !== "eavesdrop") return;
   const to = performance.now(), { samples, rate } = S.tape.since(Math.max(S.listenFrom, to - 6000));   // the last 6 seconds at most
   if (samples.length < rate * 0.6) return log("pre-roll skipped: too short");
+  // Nobody actually spoke in this clip: don't send it (quiet clips are where the transcriber makes things up).
+  const bar = Math.max(S.floor * 2.4, 0.005), step = Math.round(rate * 0.1); let loud = 0;
+  for (let i = 0; i + step <= samples.length; i += step) { let e = 0; for (let j = i; j < i + step; j++) e += samples[j] * samples[j]; if (Math.sqrt(e / step) > bar) loud++; }
+  if (loud < 3) { S.heardUpTo = to; return; }
   S.heardUpTo = to;
   S.prerollBusy = true;
   try {
