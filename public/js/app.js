@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v19 (hears you across the room)";
+const BUILD = "2026-12-25 v20 (hears her name in a noisy room)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -176,8 +176,9 @@ function wake(t, early = false) {
 // still has it: when they stop talking, transcribe the whole utterance from the tape and check that for her name.
 async function hearPreroll() {
   if (!S.tape || S.voice.mode !== "eavesdrop") return;
-  const { samples, rate } = S.tape.since(S.listenFrom);
+  const { samples, rate } = S.tape.since(Math.max(S.listenFrom, performance.now() - 6000));   // the last 6 seconds at most
   if (samples.length < rate * 0.6) return;
+  S.prerollBusy = true;
   try {
     const wav = voiceid.encodeWav(await voiceid.to16k(samples, rate));
     const r = await fetch("api/hear?names=" + encodeURIComponent(config.wakeNames.join(", ")), { method: "POST", headers: { "content-type": "audio/wav", "x-device-token": config.deviceToken || "" }, body: wav });
@@ -186,10 +187,11 @@ async function hearPreroll() {
     log("heard (pre-roll):", d.text);
     if (heardName(d.text)) wake(d.text, true);
   } catch (e) { log("pre-roll failed:", e.message); }
+  finally { S.prerollBusy = false; }
 }
 async function eavesdrop() {
   if (S.busy || S.muted || S.voice.open || overBudget()) return;
-  S.busy = true; S.prerollDone = false; S.listenFrom = performance.now() - 1800;
+  S.busy = true; S.prerollNext = 4300; S.prerollBusy = false; S.listenFrom = performance.now() - 1800;
   try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
   catch (e) { log("could not listen:", e.message); S.lastConvoEnd = Date.now() + 30e3; }
   S.busy = false;
@@ -283,7 +285,8 @@ async function boot() {
       else if (config.wakeMode === "name" && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
     }
     // while listening: once they've stopped talking, check the whole utterance (pre-roll included) for her name
-    if (S.voice.mode === "eavesdrop" && S.voice.open && !S.prerollDone && S.speechMs === 0 && performance.now() - S.listenFrom > 2600) { S.prerollDone = true; hearPreroll();
+    // In a noisy room there's never a pause, so don't wait for one: check every couple of seconds while listening.
+    if (S.voice.mode === "eavesdrop" && S.voice.open && !S.prerollBusy && performance.now() - S.listenFrom > S.prerollNext) { S.prerollNext += 2600; hearPreroll();
     }
     // hang up when the room goes quiet
     if (S.voice.open && !S.voice.botSpeaking) {
