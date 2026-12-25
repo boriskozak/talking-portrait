@@ -92,7 +92,7 @@ export function sessionConfig(env, body) {
         // person close in front, and a higher bar before speech counts, so background voices don't start turns or cut her off.
         noise_reduction: { type: focus(body) ? "near_field" : "far_field" },
         // the portraits' names, so a short one like "Mo" isn't written down as "man", "Mel" or "mouse"
-        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", ...(body.names ? { prompt: `Names that may be said: ${String(body.names).slice(0, 300)}.` } : {}) },
+        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", ...(body.names && !body.eavesdrop ? { prompt: `Names that may be said: ${String(body.names).slice(0, 300)}.` } : {}) },
         turn_detection: { type: "server_vad", create_response: !body.eavesdrop, interrupt_response: true, silence_duration_ms: 600, ...(focus(body) ? { threshold: 0.7 } : {}) },
       },
       output: { voice: pickVoice(env, body.voice) },
@@ -207,7 +207,7 @@ export async function handleApi(request, env) {
     form.append("file", new Blob([audio], { type: "audio/wav" }), "preroll.wav");
     form.append("model", env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
     const names = String(url.searchParams.get("names") || "").replace(/[^\w ,'-]/g, "").slice(0, 200);
-    if (names) form.append("prompt", `Someone may be addressing a talking portrait by name: ${names}.`);
+    // No name hint: on quiet clips the transcriber reads the hint back (or just its tail, "hey lady"), which woke her up.
     const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(15e3) }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { message: String(e.message || e) } }) }));
     const data = await r.json().catch(() => ({}));
     return r.ok ? json({ ok: true, text: String(data.text || "") }) : json({ ok: false, error: data?.error?.message || `status ${r.status}` }, 502);

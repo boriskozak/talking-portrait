@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v28 (stays asleep after goodbye)";
+const BUILD = "2026-12-25 v29 (no more waking on the transcriber's hint)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -214,7 +214,7 @@ async function hearPreroll() {
   S.prerollBusy = true;
   try {
     const wav = voiceid.encodeWav(await voiceid.to16k(samples, rate));
-    const r = await fetch("api/hear?names=" + encodeURIComponent(config.wakeNames.join(", ")), { method: "POST", headers: { "content-type": "audio/wav", "x-device-token": config.deviceToken || "" }, body: wav });
+    const r = await fetch("api/hear", { method: "POST", headers: { "content-type": "audio/wav", "x-device-token": config.deviceToken || "" }, body: wav });
     const d = await r.json().catch(() => ({}));
     if (!d.ok) return log("pre-roll failed:", d.error || r.status);
     log("heard (pre-roll):", d.text);
