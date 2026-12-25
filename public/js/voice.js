@@ -33,8 +33,15 @@ export class Voice {
       throw e;
     }
   }
-  async startOnce({ instructions, eavesdrop = false, kickoff = true }) {
-    await this.stop();
+  async startOnce(opts) {
+    // "connecting" covers the second or two between asking for a session and its channel opening, so nobody starts a
+    // second session on top of this one (which used to kill it, over and over, while someone was still talking).
+    this.connecting = true; this.connectingSince = Date.now();
+    try { await this.connect(opts); }
+    catch (e) { this.connecting = false; if (!this.open) await this.stop(); throw e; }
+  }
+  async connect({ instructions, eavesdrop = false, kickoff = true }) {
+    await this.stop(); this.connecting = true;
     this.mode = eavesdrop ? "eavesdrop" : "talk"; this.startedAt = this.lastActivity = Date.now();
     const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn, smart: config.smart !== false && !Voice.smartRefused, focus: config.focus !== false }) });
     const data = await r.json();
@@ -48,12 +55,14 @@ export class Voice {
     for (const track of this.mic.getAudioTracks()) pc.addTrack(track, this.mic);
     const dc = (this.dc = pc.createDataChannel("oai-events"));
     dc.onmessage = (e) => this.handle(JSON.parse(e.data));
-    dc.onopen = () => { this.open = true; if (kickoff && !eavesdrop) this.send({ type: "response.create" }); this.on.state?.(this.mode); };
+    dc.onopen = () => { this.connecting = false; this.open = true; if (kickoff && !eavesdrop) this.send({ type: "response.create" }); this.on.state?.(this.mode); };
     pc.onconnectionstatechange = () => { if (["failed", "closed", "disconnected"].includes(pc.connectionState) && this.pc === pc) this.stop("connection " + pc.connectionState); };
     const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
     const sdp = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { authorization: `Bearer ${data.value}`, "content-type": "application/sdp" } });
     if (!sdp.ok) { await this.stop(); throw new Error("OpenAI call failed: " + sdp.status + " " + (await sdp.text()).slice(0, 200)); }
-    await pc.setRemoteDescription({ type: "answer", sdp: await sdp.text() });
+    const answer = await sdp.text();
+    if (this.pc !== pc) return;                     // stopped (a tap, a face) while connecting: leave quietly
+    await pc.setRemoteDescription({ type: "answer", sdp: answer });
   }
 
   send(ev) { if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(ev)); }
@@ -65,7 +74,10 @@ export class Voice {
     const focus = config.focus !== false;   // from now on it's a conversation: focus on the person in front
     this.send({ type: "session.update", session: { type: "realtime", audio: { input: { noise_reduction: { type: focus ? "near_field" : "far_field" }, turn_detection: { type: "server_vad", create_response: true, interrupt_response: true, silence_duration_ms: 600, ...(focus ? { threshold: 0.7 } : {}) } } } } });
     if (note) this.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text: note }] } });
-    this.send({ type: "response.create" });
+    // Still mid-sentence? Then the end of that sentence will get its own answer from the server in a moment, so asking
+    // for one now too would make her answer twice. Wait a beat, and ask only if nothing has started (a noisy room).
+    if (!this.userTalking) this.send({ type: "response.create" });
+    else { const pc = this.pc, at = Date.now(); setTimeout(() => { if (this.pc === pc && !(this.lastResponseAt >= at) && !this.responding && !this.botSpeaking) this.send({ type: "response.create" }); }, 1800); }
     this.on.state?.("talk");
   }
 
@@ -73,13 +85,13 @@ export class Voice {
 
   async handle(ev) {
     switch (ev.type) {
-      case "input_audio_buffer.speech_started": this.lastActivity = Date.now(); this.on.userSpeaking?.(true); break;
-      case "input_audio_buffer.speech_stopped": this.lastActivity = Date.now(); this.on.userSpeaking?.(false); break;
+      case "input_audio_buffer.speech_started": this.lastActivity = Date.now(); this.userTalking = true; this.on.userSpeaking?.(true); break;
+      case "input_audio_buffer.speech_stopped": this.lastActivity = Date.now(); this.userTalking = false; this.on.userSpeaking?.(false); break;
       case "conversation.item.input_audio_transcription.completed": this.lastActivity = Date.now(); this.on.userText?.(ev.transcript || ""); break;
       case "output_audio_buffer.started": this.botSpeaking = true; break;
       case "output_audio_buffer.stopped": case "output_audio_buffer.cleared": this.botSpeaking = false; this.lastActivity = Date.now(); break;
       case "response.output_audio_transcript.done": case "response.audio_transcript.done": this.lastActivity = Date.now(); this.on.botText?.(ev.transcript || ""); break;
-      case "response.created": this.responding = true; break;
+      case "response.created": this.responding = true; this.lastResponseAt = Date.now(); break;
       case "response.function_call_arguments.done": {
         let args = {}; try { args = JSON.parse(ev.arguments || "{}"); } catch {}
         this.toolsRunning = (this.toolsRunning || 0) + 1;
@@ -123,9 +135,9 @@ export class Voice {
   }
 
   async stop(why) {
-    const was = this.open; this.open = false; this.mode = null; this.botSpeaking = false; this.pendingTool = false; this.responding = false; this.toolsRunning = 0;
+    const was = this.open, mode = this.mode; this.open = false; this.connecting = false; this.userTalking = false; this.mode = null; this.botSpeaking = false; this.pendingTool = false; this.responding = false; this.toolsRunning = 0;
     try { this.dc?.close(); } catch {} try { this.pc?.getSenders().forEach((s) => this.pc.removeTrack(s)); this.pc?.close(); } catch {}
     this.pc = this.dc = this.analyser = null;
-    if (was) this.on.closed?.(why, (Date.now() - this.startedAt) / 1000);
+    if (was) this.on.closed?.(why, (Date.now() - this.startedAt) / 1000, mode);
   }
 }

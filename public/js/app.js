@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v21 (knows the weather without looking it up)";
+const BUILD = "2026-12-25 v22 (hears her name in a noisy room)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -167,17 +167,30 @@ const words = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9']+/g, " ").tr
 const heardName = (t) => config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n)));
 // She heard her name (in the listening session, or in the pre-roll clip): perk up and answer.
 function wake(t, early = false) {
-  if (S.voice.mode !== "eavesdrop") return;
+  if (S.voice.mode !== "eavesdrop") return early && justTapped() && askedBeforeTap(t);
   portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900);
   S.lines.push({ who: "them", text: t, at: Date.now() });
   S.voice.engage(early ? `Just before you were fully listening, they said: "${t}". Answer what they asked, directly.` : null);
+}
+// Tapped while a question was still in the air: the tap already turned her round, so pass the question on once she's free.
+const justTapped = () => S.voice.mode === "talk" && S.convoReason === "tap" && Date.now() - S.convoStart < 9000;
+function askedBeforeTap(t) {
+  if (String(t).replace(/\[.*?\]/g, "").trim().split(/\s+/).length < 3 || S.askedBefore === S.convoStart) return;
+  S.askedBefore = S.convoStart; S.lines.push({ who: "them", text: t, at: Date.now() });
+  const pc = S.voice.pc, t0 = Date.now(), go = () => {
+    if (S.voice.pc !== pc || Date.now() - t0 > 10e3) return;
+    if (S.voice.responding || S.voice.botSpeaking) return setTimeout(go, 250);
+    S.voice.nudge(`Right before they tapped, they said: "${t}". If that was a question for you, answer it now, directly.`);
+  };
+  go();
 }
 // The listening session takes a second or two to connect, so "Hey Lady Ruby, what's..." loses its start. The mic tape
 // still has it: when they stop talking, transcribe the whole utterance from the tape and check that for her name.
 async function hearPreroll() {
   if (!S.tape || S.voice.mode !== "eavesdrop") return;
-  const { samples, rate } = S.tape.since(Math.max(S.listenFrom, performance.now() - 6000));   // the last 6 seconds at most
-  if (samples.length < rate * 0.6) return;
+  const to = performance.now(), { samples, rate } = S.tape.since(Math.max(S.listenFrom, to - 6000));   // the last 6 seconds at most
+  if (samples.length < rate * 0.6) return log("pre-roll skipped: too short");
+  S.heardUpTo = to;
   S.prerollBusy = true;
   try {
     const wav = voiceid.encodeWav(await voiceid.to16k(samples, rate));
@@ -186,12 +199,16 @@ async function hearPreroll() {
     if (!d.ok) return log("pre-roll failed:", d.error || r.status);
     log("heard (pre-roll):", d.text);
     if (heardName(d.text)) wake(d.text, true);
+    else if (justTapped()) askedBeforeTap(d.text);
   } catch (e) { log("pre-roll failed:", e.message); }
   finally { S.prerollBusy = false; }
 }
 async function eavesdrop() {
   if (S.busy || S.muted || S.voice.open || overBudget()) return;
-  S.busy = true; S.prerollNext = 4300; S.prerollBusy = false; S.listenFrom = performance.now() - 1800;
+  S.busy = true; S.prerollBusy = false;
+  // Look back over anything said since the last check (the gap between two listening sessions included), but never
+  // into a conversation that just ended, and at most 6 seconds.
+  const t = performance.now(); S.listenFrom = Math.min(t - 1800, Math.max(t - 6000, S.heardUpTo || 0, S.talkEnded || 0)); S.prerollNext = t - S.listenFrom > 3000 ? 0 : 4300;
   try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
   catch (e) { log("could not listen:", e.message); S.lastConvoEnd = Date.now() + 30e3; }
   S.busy = false;
@@ -231,7 +248,9 @@ async function boot() {
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
     tool: (name, args, out) => { if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
-    closed: (why, secs) => { memory.addSeconds(secs); S.lastConvoEnd = Date.now(); $("dot-mic").className = "dot"; portrait.setAwake(false); portrait.setMouth(0); portrait.setExpression("neutral"); log("conversation ended:", why || "", Math.round(secs) + "s");
+    closed: (why, secs, mode) => {
+      if (mode === "eavesdrop") { S.lastConvoEnd = Date.now() - 2000; $("dot-mic").className = "dot"; S.lines = []; return; }   // just listening for her name: not a conversation, and reopen right away
+      memory.addSeconds(secs); S.lastConvoEnd = Date.now(); S.talkEnded = performance.now(); $("dot-mic").className = "dot"; portrait.setAwake(false); portrait.setMouth(0); portrait.setExpression("neutral"); log("conversation ended:", why || "", Math.round(secs) + "s");
       const lines = S.lines, who = [...S.who]; S.lines = [];
       sendTranscript(lines, who, why, secs);
       memory.reflect(lines.filter((l) => l.who !== "tool"), who).then((d) => d && log("diary:", d.diary)).catch((e) => log("diary failed:", e.message)); },
@@ -282,12 +301,15 @@ async function boot() {
       S.faceSince = facing ? S.faceSince || Date.now() : 0;
       const who = v?.name || "_any";
       if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && S.fresh[who] && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
-      else if (config.wakeMode === "name" && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
+      else if (config.wakeMode === "name" && !S.voice.connecting && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
     }
     // while listening: once they've stopped talking, check the whole utterance (pre-roll included) for her name
     // In a noisy room there's never a pause, so don't wait for one: check every couple of seconds while listening.
-    if (S.voice.mode === "eavesdrop" && S.voice.open && !S.prerollBusy && performance.now() - S.listenFrom > S.prerollNext) { S.prerollNext += 2600; hearPreroll();
-    }
+    if (S.voice.connecting && Date.now() - S.voice.connectingSince > 10e3) { log("listening never connected; trying again"); S.voice.stop("connect timeout"); }
+    if (S.voice.mode === "eavesdrop" && S.voice.open && !S.prerollBusy && performance.now() - S.listenFrom > S.prerollNext) { S.prerollNext = performance.now() - S.listenFrom + 2600; hearPreroll(); }
+    if (S.voice.mode === "eavesdrop" && S.speechMs > 0) S.voice.lastActivity = Date.now();
+    if (S.tapPending && S.voice.mode === "eavesdrop" && S.voice.open) { S.tapPending = 0; S.voice.engage("They just tapped your canvas to talk to you. Greet them in a few words and ask what they'd like."); }
+    else if (S.tapPending && (!S.voice.mode || Date.now() - S.tapPending > 10e3)) { const t = S.tapPending; S.tapPending = 0; if (!S.voice.open && !S.busy && Date.now() - t < 10e3) converse("tap"); }   // keep listening while the room is talking
     // hang up when the room goes quiet
     if (S.voice.open && !S.voice.botSpeaking) {
       const idle = Date.now() - S.voice.lastActivity, limit = S.voice.mode === "eavesdrop" ? 9000 : v?.main ? 40000 : 20000;
@@ -316,7 +338,8 @@ $("painting").addEventListener("pointerup", (e) => {
   if (held) return;                       // that was a hold for settings, not a tap
   if (S.demo) { stopDemo(); return; }
   if (!$("settings").hidden || !S.voice || S.marking) return;
-  if (S.voice.mode === "eavesdrop") S.voice.stop("tap").then(() => converse("tap"));
+  // Already listening for her name (or about to be): don't hang up and redial, just have her turn and talk.
+  if (S.voice.mode === "eavesdrop") { S.tapPending = Date.now(); S.convoStart = Date.now(); S.convoReason = "tap"; }
   else if (!S.voice.open) converse("tap");
   else { portrait.setExpression("surprised"); S.voice.nudge("They just tapped your canvas again. React in a few words and carry on."); }
 });
