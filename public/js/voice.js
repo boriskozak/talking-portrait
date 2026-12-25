@@ -51,10 +51,12 @@ export class Voice {
   send(ev) { if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(ev)); }
 
   // She heard her name while quietly listening: start answering, including the sentence that woke her.
-  engage() {
+  engage(note) {
     if (this.mode !== "eavesdrop") return;
     this.mode = "talk";
-    this.send({ type: "session.update", session: { type: "realtime", audio: { input: { turn_detection: { type: "server_vad", create_response: true, interrupt_response: true, silence_duration_ms: 600 } } } } });
+    const focus = config.focus !== false;   // from now on it's a conversation: focus on the person in front
+    this.send({ type: "session.update", session: { type: "realtime", audio: { input: { noise_reduction: { type: focus ? "near_field" : "far_field" }, turn_detection: { type: "server_vad", create_response: true, interrupt_response: true, silence_duration_ms: 600, ...(focus ? { threshold: 0.7 } : {}) } } } } });
+    if (note) this.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text: note }] } });
     this.send({ type: "response.create" });
     this.on.state?.("talk");
   }

@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v17 (focus on the person in front)";
+const BUILD = "2026-12-25 v18 (say it in one breath)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -165,9 +165,31 @@ async function converse(reason) {
 // Her name in a transcript: punctuation ignored ("Hey, Mo." counts) and whole words only ("hey mom" is not "hey mo").
 const words = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
 const heardName = (t) => config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n)));
+// She heard her name (in the listening session, or in the pre-roll clip): perk up and answer.
+function wake(t, early = false) {
+  if (S.voice.mode !== "eavesdrop") return;
+  portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900);
+  S.lines.push({ who: "them", text: t, at: Date.now() });
+  S.voice.engage(early ? `Just before you were fully listening, they said: "${t}". Answer what they asked, directly.` : null);
+}
+// The listening session takes a second or two to connect, so "Hey Lady Ruby, what's..." loses its start. The mic tape
+// still has it: when they stop talking, transcribe the whole utterance from the tape and check that for her name.
+async function hearPreroll() {
+  if (!S.tape || S.voice.mode !== "eavesdrop") return;
+  const { samples, rate } = S.tape.since(S.listenFrom);
+  if (samples.length < rate * 0.6) return;
+  try {
+    const wav = voiceid.encodeWav(await voiceid.to16k(samples, rate));
+    const r = await fetch("api/hear?names=" + encodeURIComponent(config.wakeNames.join(", ")), { method: "POST", headers: { "content-type": "audio/wav", "x-device-token": config.deviceToken || "" }, body: wav });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) return log("pre-roll failed:", d.error || r.status);
+    log("heard (pre-roll):", d.text);
+    if (heardName(d.text)) wake(d.text, true);
+  } catch (e) { log("pre-roll failed:", e.message); }
+}
 async function eavesdrop() {
   if (S.busy || S.muted || S.voice.open || overBudget()) return;
-  S.busy = true;
+  S.busy = true; S.prerollDone = false; S.listenFrom = performance.now() - 1800;
   try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
   catch (e) { log("could not listen:", e.message); S.lastConvoEnd = Date.now() + 30e3; }
   S.busy = false;
@@ -194,16 +216,16 @@ async function boot() {
   const brain = config.brain === "auto" ? S.health.brain || "realtime" : config.brain;
   log("brain:", brain, "| memory model:", S.health.llm, "at", S.health.llmHost, "| backup:", S.health.backup ? "on" : "off");
   if (await memory.restore({ onlyIfEmpty: true })) log("memory restored from backup");
-  // The short mic memory for voice unlock only runs with the Muse upgrade on (the tablet is slow; don't pay for it otherwise).
+  // A short memory of the microphone: catches the wake word said before listening connects, and serves voice unlock.
   S.startTape = () => { if (!S.tape) try { S.tape = new voiceid.MicTape(audioCtx, mic, 30); } catch (e) { log("mic tape failed:", e.message); } return S.tape; };
-  if (config.museOn) S.startTape();
+  S.startTape();
   // warm up the voice model in the background, so the first voice check isn't slow
   if (config.museOn && config.voiceUnlock && Object.keys(memory.mem.voices || {}).length) setTimeout(() => voiceid.load().then(() => log("voice model ready")).catch((e) => log("voice model failed:", e.message)), 20000);
   applyVolume(); setTimeout(() => applyVolume(), 0);   // again once S.voice exists, so the first call is already at the saved level
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
-    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() }); if (S.voice.mode === "eavesdrop" && heardName(t)) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
+    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() }); if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
     tool: (name, args, out) => { if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
@@ -259,6 +281,9 @@ async function boot() {
       const who = v?.name || "_any";
       if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && S.fresh[who] && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
       else if (config.wakeMode === "name" && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
+    }
+    // while listening: once they've stopped talking, check the whole utterance (pre-roll included) for her name
+    if (S.voice.mode === "eavesdrop" && S.voice.open && !S.prerollDone && S.speechMs === 0 && performance.now() - S.listenFrom > 2600) { S.prerollDone = true; hearPreroll();
     }
     // hang up when the room goes quiet
     if (S.voice.open && !S.voice.botSpeaking) {

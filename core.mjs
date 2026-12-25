@@ -81,8 +81,8 @@ const focus = (body) => body.focus !== false && !body.eavesdrop;
 export function sessionConfig(env, body) {
   return {
     type: "realtime",
-    // Listening for her name always uses the cheap model; conversations use the bigger one when the frame asks for it.
-    model: body.smart === true && !body.eavesdrop ? env.REALTIME_MODEL_SMART || "gpt-realtime-2.1" : env.REALTIME_MODEL || "gpt-realtime-2.1-mini",
+    // The listening session becomes the conversation when she hears her name, so it uses the sharper model too when asked.
+    model: body.smart === true ? env.REALTIME_MODEL_SMART || "gpt-realtime-2.1" : env.REALTIME_MODEL || "gpt-realtime-2.1-mini",
     instructions: String(body.instructions || "").slice(0, 20000),
     output_modalities: ["audio"],
     max_output_tokens: 600,                                         // a safety cap so she can never ramble for minutes
@@ -174,6 +174,21 @@ export async function handleApi(request, env) {
     }
     out.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
     return json({ ok: true, conversations: out });
+  }
+  // Pre-roll: the second or two of speech before the listening session connected ("Hey Lady Ruby, what's..."),
+  // transcribed on its own so the wake word isn't lost. Body: a 16 kHz mono WAV. ?names= biases the transcriber.
+  if (url.pathname === "/api/hear" && request.method === "POST") {
+    if (!env.OPENAI_API_KEY) return json({ ok: false, error: "no key" }, 500);
+    const audio = await request.arrayBuffer();
+    if (audio.byteLength < 1000 || audio.byteLength > 2e6) return json({ ok: false, error: "bad audio" }, 400);
+    const form = new FormData();
+    form.append("file", new Blob([audio], { type: "audio/wav" }), "preroll.wav");
+    form.append("model", env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
+    const names = String(url.searchParams.get("names") || "").replace(/[^\w ,'-]/g, "").slice(0, 200);
+    if (names) form.append("prompt", `Someone may be addressing a talking portrait by name: ${names}.`);
+    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(15e3) }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { message: String(e.message || e) } }) }));
+    const data = await r.json().catch(() => ({}));
+    return r.ok ? json({ ok: true, text: String(data.text || "") }) : json({ ok: false, error: data?.error?.message || `status ${r.status}` }, 502);
   }
   if (url.pathname === "/api/lookup" && request.method === "POST") {
     const body = await request.json().catch(() => ({}));
