@@ -1,0 +1,56 @@
+{
+ "quiet_pause": {
+  "secs": 30,
+  "timeline": [
+   {
+    "start": 6,
+    "end": 7.2,
+    "text": "Lady Ruby.",
+    "who": "boris"
+   },
+   {
+    "start": 10,
+    "end": 12.6,
+    "text": "What's the temperature outside?",
+    "who": "boris"
+   }
+  ]
+ },
+ "quiet_onebreath": {
+  "secs": 30,
+  "timeline": [
+   {
+    "start": 6,
+    "end": 9.2,
+    "text": "Lady Ruby, what's the temperature outside?",
+    "who": "boris"
+   }
+  ]
+ },
+ "party_onebreath": {
+  "secs": 45,
+  "timeline": [
+   {
+    "start": 14,
+    "end": 17.2,
+    "text": "Lady Ruby, what's the temperature outside?",
+    "who": "boris"
+   }
+  ]
+ },
+ "party_chatter_only": {
+  "secs": 40,
+  "timeline": []
+ },
+ "quiet_dog_mention": {
+  "secs": 25,
+  "timeline": [
+   {
+    "start": 5,
+    "end": 8.0,
+    "text": "Did anyone feed Ruby this morning?",
+    "who": "other"
+   }
+  ]
+ }
+}
