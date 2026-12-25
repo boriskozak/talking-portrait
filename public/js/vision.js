@@ -83,7 +83,7 @@ export class Vision {
           if (f) {
             this.rawX = (this.flip ? -1 : 1) * (1 - 2 * ((f.box.x + f.box.width / 2) / fw));
             this.main = { x: Math.max(-1, Math.min(1, this.rawX - this.center)), y: 2 * ((f.box.y + f.box.height / 2) / fh) - 1, size: f.box.width / fw, at: Date.now() };
-            this.sinceFace = 0;
+            this.sinceFace = 0; this.lastFaceAt = Date.now();
             // auto: the first way round that shows a face is the right one; remember it for this camera
             if (this.rotate === "auto" && innerHeight > innerWidth && cam.videoWidth > cam.videoHeight && !(this.autoRot && this.autoRot.key === `${cam.videoWidth}x${cam.videoHeight}`)) {
               this.autoRot = { key: `${cam.videoWidth}x${cam.videoHeight}`, rot }; localStorage.setItem("portrait.camrot", JSON.stringify(this.autoRot));
@@ -98,7 +98,10 @@ export class Vision {
           this.onUpdate(this);
         }
       } catch (e) { console.warn("vision", e); }
-      await new Promise((r) => setTimeout(r, Math.max(80, 220 - (performance.now() - t0))));   // about 4 to 5 looks a second
+      // Power saver: nobody seen for a minute and nothing moving, so look about once a second instead of 4 to 5 times.
+      // Movement in the room switches straight back to full speed.
+      const empty = Date.now() - (this.lastFaceAt || 0) > 60e3 && Date.now() - (this.motion?.at || 0) > 5000;
+      await new Promise((r) => setTimeout(r, Math.max(80, (empty ? 1000 : 220) - (performance.now() - t0))));   // about 4 to 5 looks a second
     }
   }
 
