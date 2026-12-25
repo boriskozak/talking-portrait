@@ -25,7 +25,15 @@ export class Voice {
     this.buf = new Uint8Array(256);
   }
 
-  async start({ instructions, eavesdrop = false, kickoff = true }) {
+  async start(opts) {
+    // A refused sharper model can also show up only here, as "Invalid realtime token": retry once on the standard model.
+    try { return await this.startOnce(opts); }
+    catch (e) {
+      if (/OpenAI call failed: 40[13]/.test(e.message) && config.smart !== false && !Voice.smartRefused) { Voice.smartRefused = true; this.on.error?.("sharper model rejected the call, using the standard one"); return await this.startOnce(opts); }
+      throw e;
+    }
+  }
+  async startOnce({ instructions, eavesdrop = false, kickoff = true }) {
     await this.stop();
     this.mode = eavesdrop ? "eavesdrop" : "talk"; this.startedAt = this.lastActivity = Date.now();
     const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn, smart: config.smart !== false && !Voice.smartRefused, focus: config.focus !== false }) });
