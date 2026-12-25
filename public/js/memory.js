@@ -36,13 +36,29 @@ export function addVoice(name, print) {
 }
 export function forgetVoices() { mem.voices = {}; save(); }
 export const voiceName = (k) => mem.people[k]?.name || k;
-export function matchFace(descriptor, threshold = 0.52) {
-  let best = null, bestD = threshold;
-  for (const [k, list] of Object.entries(mem.faces)) for (const d of list) {
-    let sum = 0; for (let i = 0; i < d.length; i++) { const x = d[i] - descriptor[i]; sum += x * x; }
-    const dist = Math.sqrt(sum); if (dist < bestD) { bestD = dist; best = mem.people[k]?.name || k; }
+// Who is this face? Each person scores the average of their two closest saved looks. The winner has to be close
+// (under 0.5), clearly closer than the runner-up, and, if we know their age, not obviously the wrong age for the
+// camera's guess (a 40-year-old is never taken for an 8-year-old). Unsure means "don't know", and she asks.
+export function matchFace(descriptor, age = null, threshold = 0.5) {
+  const scores = [];
+  for (const [k, list] of Object.entries(mem.faces)) {
+    const ds = list.map((d) => { let sum = 0; for (let i = 0; i < d.length; i++) { const x = d[i] - descriptor[i]; sum += x * x; } return Math.sqrt(sum); }).sort((a, b) => a - b);
+    if (!ds.length) continue;
+    const p = mem.people[k], known = Number(p?.age);
+    if (age != null && known > 0 && ((known < 14 && age > 24) || (known > 24 && age < 14))) continue;   // child vs adult: can't be them
+    scores.push({ name: p?.name || k, d: ds.length > 1 ? (ds[0] + ds[1]) / 2 : ds[0] + 0.03 });
   }
-  return best;
+  scores.sort((a, b) => a.d - b.d);
+  const [a, b] = scores;
+  if (!a || a.d > threshold || (b && b.d - a.d < 0.04)) return null;
+  return a.name;
+}
+// Age and a short description ("adult woman, blonde"), told to her once, used for recognizing faces and in conversation.
+export function setPersonDetails(name, { age, about } = {}) {
+  const p = person(name);
+  if (Number(age) > 0) p.age = Math.round(Number(age));
+  if (about) p.about = String(about).trim().slice(0, 120);
+  save(); return `saved: ${p.name}${p.age ? `, ${p.age}` : ""}${p.about ? `, ${p.about}` : ""}`;
 }
 export function addSeconds(sec) { const day = new Date().toDateString(); if (mem.stats.day !== day) mem.stats = { day, seconds: 0 }; mem.stats.seconds += sec; save(true); }
 export function minutesToday() { return mem.stats.day === new Date().toDateString() ? mem.stats.seconds / 60 : 0; }
@@ -112,7 +128,7 @@ const ago = (t) => { const m = (Date.now() - t) / 60e3; return m < 90 ? `${Math.
 const when = (t) => `${new Date(t).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} (${ago(t)})`;
 
 // The full briefing she gets at the start of each conversation.
-export function buildInstructions({ present, reason, weather, dark }) {
+export function buildInstructions({ present, reason, weather, dark, looks }) {
   const now = new Date();
   const lines = [config.persona, "", "RULE: you have the look_up tool and the morning papers at your disposal. Whenever anyone asks about news, headlines, sports scores or games, opening hours, prices, or anything else happening in the world, call look_up FIRST and answer from what it returns (except the weather right now and the time or date here: you already know those, from the lines about outside and right now, so answer at once; look up forecasts). Never say you cannot see, cannot know or cannot follow such things; you are a portrait, but a well-informed one.", "RULE: answer what was actually asked, plainly and first, then add your flair in a sentence. When asked about yourself (your friends, family, tastes, history), give real specifics consistent with your story; never dodge a question with a quip.", (config.focus !== false ? "Other people may be talking elsewhere in the room. Talk with the person in front of you; ignore side conversations and fragments that were clearly not said to you, and if what you heard was not for you, answer in at most three words. " : "") + "If someone asks to talk to another portrait (Lady Ruby, George or Mo), say a one-line in-character farewell and call switch_character.", ...(config.outfitDesc ? ["", `Today you are wearing ${config.outfitDesc}. Mention it only if it comes up, or if someone compliments you.`] : []), ...(config.voiceStyle ? ["", "How your voice sounds: " + config.voiceStyle] : []), "",
     "How you speak: out loud. One or two short sentences per turn, then stop and let them talk. A longer answer only if they ask for a story or an explanation. Never narrate what you are doing or thinking (no \"let me think\", no \"let me respond\"): call tools silently and just talk. No lists, no stage directions, no emoji. Children live here, so everything stays kind and suitable for a seven year old. If someone is upset or asks something serious, drop the act and be plainly helpful.",
@@ -131,13 +147,13 @@ export function buildInstructions({ present, reason, weather, dark }) {
   if (present) {
     const p = mem.people[pk];
     lines.push("", `In front of you: ${present}.` + (p ? ` You have met ${p.visits} times. Last seen ${p.lastSeen ? ago(p.lastSeen) : "never"}.` : ""));
-  } else lines.push("", "In front of you: nobody you recognize, or nobody in view.");
+  } else lines.push("", "In front of you: nobody you recognize, or nobody in view." + (looks ? ` Someone is there who looks like ${looks}.` : ""));
   if (mem.sheet) lines.push("", "Who you have become:", mem.sheet);
   if (mem.self.length) lines.push("", "Your recent notes to yourself:", ...mem.self.slice(-8).map((n) => `- ${n.text} (${ago(n.t)})`));
   const everyone = Object.values(mem.people);
   if (everyone.length) {
     lines.push("", "What you know about the household:");
-    for (const p of everyone) lines.push(`- ${p.name}: ${p.facts.slice(keyOf(p.name) === pk ? -14 : -6).map((f) => `${f.text} (${ago(f.t)})`).join("; ") || "nothing yet"}`);
+    for (const p of everyone) lines.push(`- ${p.name}${p.age || p.about ? ` (${[p.age && `age ${p.age}`, p.about].filter(Boolean).join(", ")})` : ""}: ${p.facts.slice(keyOf(p.name) === pk ? -14 : -6).map((f) => `${f.text} (${ago(f.t)})`).join("; ") || "nothing yet"}`);
   }
   const mine = present ? mem.diary.filter((d) => d.who.map(keyOf).includes(pk)).slice(-5) : [];
   const recent = mem.diary.slice(-4).filter((d) => !mine.includes(d));
