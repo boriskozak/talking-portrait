@@ -10,6 +10,7 @@ export class Vision {
     await faceapi.nets.tinyFaceDetector.loadFromUri("vendor/model");
     await faceapi.nets.faceLandmark68TinyNet.loadFromUri("vendor/model");
     await faceapi.nets.faceRecognitionNet.loadFromUri("vendor/model");
+    this.hasAge = await faceapi.nets.ageGenderNet.loadFromUri("vendor/model").then(() => true).catch(() => false);   // a rough age guess, to tell a child from an adult
     this.opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });   // 320 spots smaller, farther faces than 224
     this.canvas = document.createElement("canvas"); this.canvas.width = 32; this.canvas.height = 20;
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
@@ -74,9 +75,13 @@ export class Vision {
             if (frac > 0.012 && frac < 0.5) this.motion = { x: Math.max(-1, Math.min(1, (this.flip ? -1 : 1) * (1 - 2 * (sx / cnt / 64)) - this.center)), y: 2 * (sy / cnt / 48) - 1, amount: frac, at: Date.now() };
           }
           this.prevGray = gray;
-          const identify = n++ % 4 === 0;            // recognizing is the slow part, so do it on every fourth pass
+          const identify = this.learning || n++ % 4 === 0;   // recognizing is the slow part: every fourth pass, or every pass while learning a face
           let faces;
-          if (identify) faces = (await faceapi.detectAllFaces(v, this.opts).withFaceLandmarks(true).withFaceDescriptors()).map((f) => ({ box: f.detection.box, descriptor: f.descriptor }));
+          if (identify) {
+            let q = faceapi.detectAllFaces(v, this.opts).withFaceLandmarks(true);
+            if (this.hasAge) q = q.withAgeAndGender();
+            faces = (await q.withFaceDescriptors()).map((f) => ({ box: f.detection.box, descriptor: f.descriptor, age: f.age, gender: f.gender, genderP: f.genderProbability }));
+          }
           else faces = (await faceapi.detectAllFaces(v, this.opts)).map((f) => ({ box: f.box }));
           faces.sort((a, b) => b.box.width - a.box.width);
           const f = faces[0];
@@ -88,9 +93,14 @@ export class Vision {
             if (this.rotate === "auto" && innerHeight > innerWidth && cam.videoWidth > cam.videoHeight && !(this.autoRot && this.autoRot.key === `${cam.videoWidth}x${cam.videoHeight}`)) {
               this.autoRot = { key: `${cam.videoWidth}x${cam.videoHeight}`, rot }; localStorage.setItem("portrait.camrot", JSON.stringify(this.autoRot));
             }
-            if (f.descriptor) { this.lastDescriptor = f.descriptor; this.lastDescriptorAt = Date.now(); this.name = matchFace(f.descriptor); }
+            if (f.descriptor) {
+              this.lastDescriptor = f.descriptor; this.lastDescriptorAt = Date.now();
+              if (this.learning) this.learning.push(f.descriptor);
+              if (f.age != null) { (this.ages ??= []).push(f.age); if (this.ages.length > 7) this.ages.shift(); if (f.genderP > 0.75) this.gender = f.gender; }
+              this.name = matchFace(f.descriptor, this.age());
+            }
           } else {
-            if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; }
+            if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; this.ages = []; this.gender = null; }
             if (++this.sinceFace % 3 === 0) { this.probe++; this.prevGray = null; }   // auto, still unsure: try the next way round
           }
           this.count = faces.length; this.lastFaces = faces;
@@ -121,9 +131,23 @@ export class Vision {
   }
 
   // Called by the learn_face tool while the person is still standing there.
-  learn(name) {
+  // Takes about 5 looks over a couple of seconds (people move a little, so these are slightly different angles), not one.
+  async learn(name) {
     if (!this.lastDescriptor || Date.now() - this.lastDescriptorAt > 4000) return "I cannot see a face clearly right now. Ask them to stand in front of you.";
-    addFace(name, this.lastDescriptor); this.name = name; return `learned ${name}'s face`;
+    this.learning = [this.lastDescriptor];
+    const t0 = Date.now(); while (this.learning.length < 6 && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 150));
+    const got = this.learning; this.learning = null;
+    for (const d of got.slice(0, 6)) addFace(name, d);
+    this.name = name;
+    return `learned ${name}'s face from ${got.length} looks. If they turn their head or come back in different light, you can call learn_face again to add more.`;
+  }
+  // median of the recent age guesses for the face in front, or null
+  age() { const a = [...(this.ages || [])].sort((x, y) => x - y); return a.length >= 2 ? a[a.length >> 1] : null; }
+  // "an adult man, roughly 40" / "a child, roughly 7": for people she doesn't recognize
+  looks() {
+    const a = this.age(); if (a == null || !this.main) return null;
+    const kind = a < 14 ? "a child" : a < 19 ? "a teenager" : this.gender === "male" ? "an adult man" : this.gender === "female" ? "an adult woman" : "an adult";
+    return `${kind}, roughly ${Math.round(a / 5) * 5 || Math.round(a)} (a guess from the camera; don't mention it unless it helps)`;
   }
   stop() { this.ready = false; }
 }
