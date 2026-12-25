@@ -194,14 +194,16 @@ export async function handleApi(request, env) {
   if (url.pathname === "/api/session" && request.method === "POST") {
     if (!env.OPENAI_API_KEY) return json({ error: "OPENAI_API_KEY is not set on the server" }, 500);
     const body = await request.json().catch(() => ({}));
-    const r = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+    const ask = (b) => fetch("https://api.openai.com/v1/realtime/client_secrets", {
       method: "POST",
       headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ session: sessionConfig(env, body) }),
+      body: JSON.stringify({ session: sessionConfig(env, b) }),
     });
-    const data = await r.json().catch(() => ({}));
+    let r = await ask(body), data = await r.json().catch(() => ({})), fellBack = null;
+    // If the sharper model is refused (not on this key or account), quietly use the standard one instead of going silent.
+    if (!r.ok && body.smart !== false && !body.eavesdrop) { fellBack = data?.error?.message || `status ${r.status}`; r = await ask({ ...body, smart: false }); data = await r.json().catch(() => ({})); }
     if (!r.ok) return json({ error: "OpenAI refused the session", status: r.status, detail: data }, 502);
-    return json({ value: data.value, expires_at: data.expires_at });
+    return json({ value: data.value, expires_at: data.expires_at, ...(fellBack ? { fellBack } : {}) });
   }
   return json({ error: "not found" }, 404);
 }
