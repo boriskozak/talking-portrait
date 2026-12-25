@@ -219,7 +219,7 @@ export async function handleApi(request, env) {
     });
     let r = await ask(body), data = await r.json().catch(() => ({})), fellBack = null;
     // If the sharper model is refused (not on this key or account), quietly use the standard one instead of going silent.
-    if (!r.ok && body.smart !== false && !body.eavesdrop) { fellBack = data?.error?.message || `status ${r.status}`; r = await ask({ ...body, smart: false }); data = await r.json().catch(() => ({})); }
+    if (!r.ok && body.smart !== false) { fellBack = data?.error?.message || `status ${r.status}`; r = await ask({ ...body, smart: false }); data = await r.json().catch(() => ({})); }
     if (!r.ok) return json({ error: "OpenAI refused the session", status: r.status, detail: data }, 502);
     return json({ value: data.value, expires_at: data.expires_at, ...(fellBack ? { fellBack } : {}) });
   }
