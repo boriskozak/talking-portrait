@@ -77,6 +77,7 @@ const toolsFor = (env, body = {}) => (body.muse === true && Object.keys(museBrid
 const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
 const pickVoice = (env, v) => (VOICES.includes(v) ? v : env.VOICE || "marin");
 
+const focus = (body) => body.focus !== false && !body.eavesdrop;
 export function sessionConfig(env, body) {
   return {
     type: "realtime",
@@ -87,9 +88,11 @@ export function sessionConfig(env, body) {
     max_output_tokens: 600,                                         // a safety cap so she can never ramble for minutes
     audio: {
       input: {
-        noise_reduction: { type: "far_field" },                       // across-the-room pickup
+        // Listening for her name: across-the-room pickup. In a conversation with "focus" on (the default): tuned for the
+        // person close in front, and a higher bar before speech counts, so background voices don't start turns or cut her off.
+        noise_reduction: { type: focus(body) ? "near_field" : "far_field" },
         transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" },
-        turn_detection: { type: "server_vad", create_response: !body.eavesdrop, interrupt_response: true, silence_duration_ms: 600 },
+        turn_detection: { type: "server_vad", create_response: !body.eavesdrop, interrupt_response: true, silence_duration_ms: 600, ...(focus(body) ? { threshold: 0.7 } : {}) },
       },
       output: { voice: pickVoice(env, body.voice) },
     },
