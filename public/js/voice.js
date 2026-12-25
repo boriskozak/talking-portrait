@@ -28,7 +28,7 @@ export class Voice {
   async start({ instructions, eavesdrop = false, kickoff = true }) {
     await this.stop();
     this.mode = eavesdrop ? "eavesdrop" : "talk"; this.startedAt = this.lastActivity = Date.now();
-    const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn, smart: config.smart !== false }) });
+    const r = await fetch("api/session", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ instructions, eavesdrop, voice: config.voice, muse: !!config.museOn, smart: config.smart !== false, focus: config.focus !== false }) });
     const data = await r.json();
     if (!r.ok || !data.value) throw new Error((data.error || "could not get a session key") + (data.detail?.error?.message ? ": " + data.detail.error.message : ""));
     if (data.fellBack) this.on.error?.("sharper model refused, using the standard one: " + data.fellBack);

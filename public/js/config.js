@@ -13,6 +13,7 @@ const DEFAULTS = {
   deviceToken: "",             // must match DEVICE_TOKEN on the server, if you set one
   debug: false,
   smart: true,                 // true (default): the bigger voice model (gpt-realtime-2.1, roughly 6-7x the cost) for conversations
+  focus: true,                 // in conversations, focus on the person in front (busy rooms); off hears the whole room
   transcripts: true,           // keep question-and-answer transcripts for 30 days, viewable at /transcripts.html with the device token
   volume: 100,                 // her speaking volume, percent of the tablet's own (leave the hardware volume all the way up)
   museOn: false,               // the Muse upgrade switch. Off: she never offers or uses Muse, whatever else is set.
