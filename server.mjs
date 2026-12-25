@@ -13,7 +13,13 @@ const DATA = join(fileURLToPath(new URL(".", import.meta.url)), "data");
 const env = { ...process.env, STORE: {
   get: async () => readFile(join(DATA, "memory.json"), "utf8").catch(() => null),
   put: async (text) => { await mkdir(DATA, { recursive: true }); await copyFile(join(DATA, "memory.json"), join(DATA, "memory.prev.json")).catch(() => {}); await writeFile(join(DATA, "memory.json"), text); },
-} };
+},
+  TRANSCRIPTS: {
+    put: async (key, text) => { await mkdir(join(DATA, "transcripts"), { recursive: true }); await writeFile(join(DATA, "transcripts", key.replace(/[^a-z0-9:._-]/gi, "_") + ".json"), text); },
+    get: async (key) => readFile(join(DATA, "transcripts", key.replace(/[^a-z0-9:._-]/gi, "_") + ".json"), "utf8").catch(() => null),
+    list: async (prefix) => { const { readdir } = await import("node:fs/promises"); return (await readdir(join(DATA, "transcripts")).catch(() => [])).map((f) => f.replace(/\.json$/, "")).filter((k) => k.startsWith(prefix)); },
+  },
+};
 
 http.createServer(async (req, res) => {
   try {
