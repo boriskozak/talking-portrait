@@ -94,7 +94,7 @@ export function sessionConfig(env, body) {
         // person close in front, and a higher bar before speech counts, so background voices don't start turns or cut her off.
         noise_reduction: { type: focus(body) ? "near_field" : "far_field" },
         // the portraits' names, so a short one like "Mo" isn't written down as "man", "Mel" or "mouse"
-        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", ...(body.names && !body.eavesdrop ? { prompt: `Names that may be said: ${String(body.names).slice(0, 300)}.` } : {}) },
+        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", language: "en", ...(body.names && !body.eavesdrop ? { prompt: `Names that may be said: ${String(body.names).slice(0, 300)}.` } : {}) },
         turn_detection: { type: "server_vad", create_response: !body.eavesdrop, interrupt_response: true, silence_duration_ms: 600, ...(focus(body) ? { threshold: 0.7 } : {}) },
       },
       output: { voice: pickVoice(env, body.voice) },
@@ -207,7 +207,7 @@ export async function handleApi(request, env) {
     if (audio.byteLength < 1000 || audio.byteLength > 2e6) return json({ ok: false, error: "bad audio" }, 400);
     const form = new FormData();
     form.append("file", new Blob([audio], { type: "audio/wav" }), "preroll.wav");
-    form.append("model", env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
+    form.append("model", env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe"); form.append("language", "en");   // English only: kids' voices were coming back as Japanese
     const names = String(url.searchParams.get("names") || "").replace(/[^\w ,'-]/g, "").slice(0, 200);
     // No name hint: on quiet clips the transcriber reads the hint back (or just its tail, "hey lady"), which woke her up.
     const r = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { authorization: `Bearer ${env.OPENAI_API_KEY}` }, body: form, signal: AbortSignal.timeout(15e3) }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { message: String(e.message || e) } }) }));
