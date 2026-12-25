@@ -74,7 +74,7 @@ function museBridges(env) { try { const b = JSON.parse(env.MUSE_BRIDGES || "{}")
 // Muse is offered only when the server has a bridge AND the frame's own Muse switch is on (body.muse === true).
 const toolsFor = (env, body = {}) => (body.muse === true && Object.keys(museBridges(env)).length ? [...TOOLS, MUSE_TOOL] : TOOLS);
 
-const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar"];
+const VOICES = ["alloy","ash","ballad","coral","echo","sage","shimmer","verse","marin","cedar","fable","onyx","nova"];   // the last three: not sure live conversations take them, so a refused voice falls back to cedar
 const pickVoice = (env, v) => (VOICES.includes(v) ? v : env.VOICE || "marin");
 
 const focus = (body) => body.focus !== false && !body.eavesdrop;
@@ -239,11 +239,13 @@ export async function handleApi(request, env) {
       headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, "content-type": "application/json" },
       body: JSON.stringify({ session: sessionConfig(env, b) }),
     });
-    let r = await ask(body), data = await r.json().catch(() => ({})), fellBack = null;
+    let r = await ask(body), data = await r.json().catch(() => ({})), fellBack = null, voiceFellBack = null;
+    // A voice live conversations don't take: use cedar rather than going silent.
+    if (!r.ok && /voice/i.test(JSON.stringify(data?.error || "")) && body.voice !== "cedar") { voiceFellBack = `${body.voice} isn't available for live conversations, using cedar`; r = await ask({ ...body, voice: "cedar" }); data = await r.json().catch(() => ({})); }
     // If the sharper model is refused (not on this key or account), quietly use the standard one instead of going silent.
-    if (!r.ok && body.smart !== false) { fellBack = data?.error?.message || `status ${r.status}`; r = await ask({ ...body, smart: false }); data = await r.json().catch(() => ({})); }
+    if (!r.ok && body.smart !== false) { fellBack = data?.error?.message || `status ${r.status}`; r = await ask({ ...body, ...(voiceFellBack ? { voice: "cedar" } : {}), smart: false }); data = await r.json().catch(() => ({})); }
     if (!r.ok) return json({ error: "OpenAI refused the session", status: r.status, detail: data }, 502);
-    return json({ value: data.value, expires_at: data.expires_at, ...(fellBack ? { fellBack } : {}) });
+    return json({ value: data.value, expires_at: data.expires_at, ...(fellBack ? { fellBack } : {}), ...(voiceFellBack ? { voiceFellBack } : {}) });
   }
   return json({ error: "not found" }, 404);
 }
