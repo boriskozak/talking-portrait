@@ -51,7 +51,9 @@
       const wav = await init.body.arrayBuffer(), secs = (wav.byteLength - 44) / 2 / 16000, b = now(), a = b - secs;
       let text = transcribe(a, b, false);
       // like the real transcriber: a clip with no speech in it sometimes comes back as the hint itself
-      if (!text && !opt.noEcho) text = "Someone may be addressing a talking portrait by name: " + decodeURIComponent(u.split("names=")[1] || "") + ".";
+      // a quiet clip comes back as the hint (or its tail) if there is one, else as the classic made-up "Thank you."
+      const hint = decodeURIComponent(u.split("names=")[1] || "");
+      if (!text && !opt.noEcho) text = hint ? (Math.random() < 0.5 ? "Someone may be addressing a talking portrait by name: " + hint + "." : hint.split(", ").at(-1) + ".") : "Thank you.";
       sim.hears.push({ t: +b.toFixed(2), secs: +secs.toFixed(1), text }); note("hear", { secs: +secs.toFixed(1), text });
       await new Promise((r) => setTimeout(r, opt.hearMs ?? 600));
       return new Response(JSON.stringify({ ok: true, text }), { status: 200, headers: { "content-type": "application/json" } });
