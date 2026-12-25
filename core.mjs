@@ -3,7 +3,9 @@
 export const TOOLS = [
   { type: "function", name: "remember_fact", description: "Save one lasting fact about a person in the household (a like, a plan, something they told you). Use often. One fact per call.",
     parameters: { type: "object", properties: { person: { type: "string" }, fact: { type: "string" } }, required: ["person", "fact"] } },
-  { type: "function", name: "learn_face", description: "Call when the person in front of you is unknown and has just told you their name, so you recognize them next time.",
+  { type: "function", name: "set_person_details", description: "Save someone's age and a few words about them (e.g. 'girl', 'adult man', 'adult woman, blonde') when you're told. Helps you recognize faces correctly. One person per call.",
+    parameters: { type: "object", properties: { name: { type: "string" }, age: { type: "number" }, about: { type: "string" } }, required: ["name"] } },
+  { type: "function", name: "learn_face", description: "Call when the person in front of you is unknown and has just told you their name, so you recognize them next time. Also call it when someone tells you that you got their name wrong (\"I'm not Cleo, I'm Boris\"), or asks you to learn their face better.",
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
   { type: "function", name: "forget_person", description: "Erase a person's face and notes when asked to forget them.",
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },

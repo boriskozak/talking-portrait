@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v29 (no more waking on the transcriber's hint)";
+const BUILD = "2026-12-25 v30 (better at telling faces apart; knows ages)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -129,6 +129,7 @@ const tools = {
   look_up: (args) => lookUp(args),
   remember_fact: ({ person, fact }) => memory.rememberFact(person, fact),
   learn_face: ({ name }) => { S.who.add(name); return S.vision?.learn(name) ?? "the camera is off"; },
+  set_person_details: ({ name, age, about }) => memory.setPersonDetails(name, { age, about }),
   ask_muse: (args) => askMuse(args),
   forget_person: ({ name }) => memory.forgetPerson(name),
   set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
@@ -169,7 +170,7 @@ async function converse(reason) {
     if (present) { memory.sawPerson(present); S.lastGreet[present] = Date.now(); S.fresh[present] = false; }
     S.lastGreet._any = Date.now(); S.fresh._any = false;
     portrait.setAwake(true); portrait.setExpression(reason === "tap" ? "surprised" : "warm");
-    await S.voice.start({ instructions: memory.buildInstructions({ present, reason, weather: S.weather, dark: S.vision && S.vision.light < 0.08 }) });
+    await S.voice.start({ instructions: memory.buildInstructions({ present, looks: present ? null : S.vision?.looks?.(), reason, weather: S.weather, dark: S.vision && S.vision.light < 0.08 }) });
     log("conversation started:", reason, present || "unknown");
   } catch (e) { log("could not start:", e.message); flash(e.message); portrait.setAwake(false); portrait.setExpression("neutral"); }
   S.busy = false;
@@ -229,7 +230,7 @@ async function eavesdrop() {
   // Look back over anything said since the last check (the gap between two listening sessions included), but never
   // into a conversation that just ended, and at most 6 seconds.
   const t = performance.now(); S.listenFrom = Math.min(t - 1800, Math.max(t - 6000, S.heardUpTo || 0, S.talkEnded || 0)); S.prerollNext = t - S.listenFrom > 3000 ? 0 : 4300;
-  try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
+  try { S.lines = []; S.who = new Set(S.vision?.name ? [S.vision.name] : []); await S.voice.start({ instructions: memory.buildInstructions({ present: S.vision?.name || null, looks: S.vision?.looks?.(), reason: "name", weather: S.weather }), eavesdrop: true }); log("listening for her name"); }
   catch (e) { log("could not listen:", e.message); S.lastConvoEnd = Date.now() + 30e3; }
   S.busy = false;
 }
