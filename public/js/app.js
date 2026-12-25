@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v15 (sharper model by default)";
+const BUILD = "2026-12-25 v16 (falls back if the sharper model is refused)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
