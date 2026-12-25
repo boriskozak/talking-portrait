@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Portrait live log</title>
+<style>
+  :root { --bg: #17130f; --ink: #e8dcc4; --muted: #8f8068; --good: #9fc27a; --heard: #e2c26b; --bad: #ef7b6b; --her: #b9a6f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  header { position: sticky; top: 0; background: #211b15; border-bottom: 1px solid #3a3027; padding: 10px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  h1 { font: 600 16px system-ui, sans-serif; margin: 0 auto 0 0; }
+  button, select { font: 14px system-ui, sans-serif; padding: 6px 10px; border: 1px solid #4a3e31; background: #2b231b; color: var(--ink); border-radius: 6px; }
+  #status { font: 12px system-ui, sans-serif; color: var(--muted); width: 100%; }
+  #lines { padding: 8px 12px 60px; }
+  .l { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+  .t { color: var(--muted); margin-right: 8px; }
+  .heard { color: var(--heard); } .good { color: var(--good); } .bad { color: var(--bad); } .her { color: var(--her); }
+  .start { color: #fff; border-top: 1px dashed #4a3e31; margin-top: 6px; padding-top: 6px; }
+  #login { max-width: 420px; margin: 60px auto; text-align: center; font-family: system-ui, sans-serif; padding: 0 16px; }
+  #login input { font: inherit; padding: 8px; width: 100%; margin: 10px 0; border: 1px solid #4a3e31; background: #2b231b; color: var(--ink); border-radius: 6px; }
+  .hint { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>Portrait live log</h1>
+  <p class="hint">Enter the portrait's device token (the same one in its settings). It's remembered in this browser only.</p>
+  <input type="password" id="token" autocomplete="off" placeholder="Device token">
+  <button id="go">Show the log</button>
+  <p id="loginmsg" class="hint"></p>
+</div>
+<div id="app" hidden>
+  <header>
+    <h1>Live log</h1>
+    <select id="back"><option value="5">Last 5 min</option><option value="15" selected>Last 15 min</option><option value="60">Last hour</option><option value="720">Last 12 hours</option></select>
+    <button id="pause">Pause</button>
+    <button id="copy">Copy</button>
+    <button id="clear">Clear</button>
+    <button id="logout">Forget token</button>
+    <div id="status">Connecting...</div>
+  </header>
+  <div id="lines"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const store = { get: () => { try { return localStorage.getItem("portrait.viewer.token") || ""; } catch { return ""; } }, set: (v) => { try { v ? localStorage.setItem("portrait.viewer.token", v) : localStorage.removeItem("portrait.viewer.token"); } catch {} } };
+let token = store.get(), since = 0, paused = false, all = [], lastOk = 0, timer;
+const kind = (t) => /could not|failed|error|refused|401|403|timeout|never connected/i.test(t) ? "bad"
+  : /^heard|wake|woke/i.test(t) ? "heard" : /^(her|she|he) ?:|^said:|reply/i.test(t) ? "her"
+  : /^app started/i.test(t) ? "start" : /listening|conversation|connected/i.test(t) ? "good" : "";
+const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+function add(lines) {
+  const box = $("lines"), atBottom = innerHeight + scrollY >= document.body.scrollHeight - 40;
+  for (const l of lines) {
+    all.push(l);
+    const d = document.createElement("div"); d.className = "l " + kind(l.text);
+    const t = document.createElement("span"); t.className = "t"; t.textContent = time(l.at);
+    d.append(t, document.createTextNode(l.text)); box.append(d);
+  }
+  if (atBottom && lines.length) scrollTo(0, document.body.scrollHeight);
+}
+async function poll() {
+  clearTimeout(timer);
+  if (!paused) {
+    const r = await fetch(`api/diag?since=${since}`, { headers: { "x-device-token": token }, cache: "no-store" }).catch(() => null);
+    if (r && r.status === 401) { store.set(""); token = ""; return showLogin("That token didn't work."); }
+    const d = r && (await r.json().catch(() => null));
+    if (d?.ok) { lastOk = Date.now(); const fresh = d.lines.filter((l) => l.at > since); if (fresh.length) { since = fresh.at(-1).at; add(fresh); } }
+    const ago = all.length ? Math.round((Date.now() - all.at(-1).at) / 1000) : null;
+    $("status").textContent = d?.ok ? `Live. ${all.length} lines. ${ago == null ? "Nothing from the frame yet." : `Last line ${ago}s ago.`} The frame sends every 4 s; lines can take a few more seconds to show up.` : "Can't reach the server, retrying...";
+  }
+  timer = setTimeout(poll, 3000);
+}
+function start() { $("login").hidden = true; $("app").hidden = false; since = Date.now() - Number($("back").value) * 60e3; poll(); }
+function showLogin(msg = "") { $("app").hidden = true; $("login").hidden = false; $("loginmsg").textContent = msg; }
+$("go").onclick = () => { token = $("token").value.trim(); if (!token) return; store.set(token); start(); };
+$("token").onkeydown = (e) => e.key === "Enter" && $("go").click();
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; if (!paused) poll(); };
+$("clear").onclick = () => { $("lines").textContent = ""; all = []; };
+$("back").onchange = () => { $("lines").textContent = ""; all = []; since = Date.now() - Number($("back").value) * 60e3; poll(); };
+$("copy").onclick = async () => { const text = all.map((l) => `${time(l.at)}  ${l.text}`).join("\n"); try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; } catch { const w = open(); w.document.body.innerText = text; } setTimeout(() => ($("copy").textContent = "Copy"), 1500); };
+$("logout").onclick = () => { store.set(""); token = ""; showLogin(); };
+token ? start() : showLogin();
+</script>
+</body>
+</html>
