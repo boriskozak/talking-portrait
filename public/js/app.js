@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v14 (transcripts, switch by voice, sharper answers)";
+const BUILD = "2026-12-25 v15 (sharper model by default)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -142,7 +142,7 @@ function endWhenQuiet(tries = 0) { if (S.voice.botSpeaking && tries < 40) return
 function sendTranscript(lines, who, why, secs) {
   if (config.transcripts === false || !lines.some((l) => l.who === "them" || l.who === "her")) return;
   const rec = { startedAt: S.convoStart || Date.now() - secs * 1000, seconds: Math.round(secs), character: config.characterName, reason: S.convoReason, ended: why, who,
-    model: config.smart ? "smart" : "standard", version: BUILD, lines };
+    model: config.smart !== false ? "smart" : "standard", version: BUILD, lines };
   fetch("api/transcript", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify(rec) }).catch(() => {});
 }
 async function converse(reason) {
@@ -319,7 +319,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-musename").value = config.museName || "Muse"; $("set-smart").checked = !!config.smart; $("set-transcripts").checked = config.transcripts !== false; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-musename").value = config.museName || "Muse"; $("set-smart").checked = config.smart !== false; $("set-transcripts").checked = config.transcripts !== false; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
