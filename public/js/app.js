@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v24 (knows the time, hears Mo better)";
+const BUILD = "2026-12-25 v25 (George: older, regal, a little doggish)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -386,8 +386,10 @@ function openSettings() {
   $("set-musename").value = config.museName || "Muse"; $("set-smart").checked = config.smart !== false; $("set-focus").checked = config.focus !== false; $("set-transcripts").checked = config.transcripts !== false; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
-  const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
-    ["alloy", "male"], ["ash", "male"], ["cedar", "male"], ["echo", "male"], ["verse", "male"]];
+  // OpenAI doesn't publish descriptions of its voices; these are by ear. Use "Hear it" with the portrait's style to judge.
+  const VOICES = [["coral", "female, warm and friendly"], ["marin", "female, clear and natural"], ["sage", "female, calm and breathy"], ["ballad", "low and expressive, takes a woman's style well"], ["shimmer", "low and clear, often sounds male"],
+    ["alloy", "neutral, even"], ["ash", "male, clear, a little rasp"], ["cedar", "male, natural and warm"], ["echo", "male, soft and warm"], ["verse", "male, bright and expressive"],
+    ["onyx", "male, the deepest (untested live, falls back to cedar)"], ["fable", "male, British storyteller (untested live, falls back to cedar)"], ["nova", "female, bright and young (untested live, falls back to cedar)"]];
   $("set-voice").innerHTML = VOICES.map(([v, d]) => `<option value="${v}">${v}: ${d}${v === (character.meta.voice || "marin") ? pr(" ({his} default)") : ""}</option>`).join("");
   $("set-voice").value = config.voice || character.meta.voice || "marin";
   const outfits = character.meta.outfits || [];
@@ -419,7 +421,7 @@ $("set-save").onclick = () => {
   }
   const m = character.meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const names = $("set-names").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
+  saveConfig({ voice: undefined, voices: { ...(config.voices || {}), [config.character]: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value }, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
   saveConfig({ focus: $("set-focus").checked, smart: $("set-smart").checked, transcripts: $("set-transcripts").checked, museName: $("set-musename").value.trim() || "Muse", wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), volume: +$("set-volume").value || 100, museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
