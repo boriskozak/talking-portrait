@@ -11,7 +11,7 @@ export class Vision {
     await faceapi.nets.faceLandmark68TinyNet.loadFromUri("vendor/model");
     await faceapi.nets.faceRecognitionNet.loadFromUri("vendor/model");
     this.hasAge = await faceapi.nets.ageGenderNet.loadFromUri("vendor/model").then(() => true).catch(() => false);   // a rough age guess, to tell a child from an adult
-    this.opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });   // 320 spots smaller, farther faces than 224
+    this.opts = this.normalOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });   // 320 spots smaller, farther faces than 224
     this.canvas = document.createElement("canvas"); this.canvas.width = 32; this.canvas.height = 20;
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
     // motion: compare small grayscale frames to notice anyone moving anywhere in view, even side-on
@@ -133,10 +133,13 @@ export class Vision {
   // Called by the learn_face tool while the person is still standing there.
   // Takes about 5 looks over a couple of seconds (people move a little, so these are slightly different angles), not one.
   async learn(name) {
-    if (!this.lastDescriptor || Date.now() - this.lastDescriptorAt > 4000) return "I cannot see a face clearly right now. Ask them to stand in front of you.";
-    this.learning = [this.lastDescriptor];
-    const t0 = Date.now(); while (this.learning.length < 6 && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 150));
+    // Don't give up if no face is in view this instant (kids duck, lean in, look away): look hard for up to 6 seconds.
+    this.learning = this.lastDescriptor && Date.now() - this.lastDescriptorAt < 2000 ? [this.lastDescriptor] : [];
+    this.opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });   // bigger and less picky while learning
+    const t0 = Date.now(); while (this.learning.length < 6 && Date.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 150));
+    this.opts = this.normalOpts;
     const got = this.learning; this.learning = null;
+    if (!got.length) return "I still cannot see their face. Ask them to stand back a step, about an arm's length, look right at your eyes, and say their name again. Small children may need to stand on something.";
     for (const d of got.slice(0, 6)) addFace(name, d);
     this.name = name;
     return `learned ${name}'s face from ${got.length} looks. If they turn their head or come back in different light, you can call learn_face again to add more.`;

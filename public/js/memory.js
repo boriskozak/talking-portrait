@@ -10,7 +10,14 @@ const save = (quiet) => {
   mem.updatedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(mem));
   if (!quiet) { clearTimeout(backupTimer); backupTimer = setTimeout(backup, 5000); }
 };
-const keyOf = (name) => String(name || "").trim().toLowerCase();
+// "Lyla" and "Lila" are the same girl: a new name one letter off an existing person (same first letter, 4+ letters)
+// goes to that person instead of starting a stranger with no face and no facts.
+const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; };
+const keyOf = (name) => {
+  const k = String(name || "").trim().toLowerCase();
+  if (!k || typeof mem === "undefined" || mem.people[k] || k.length < 4) return k;
+  return Object.keys(mem.people).find((o) => o.length >= 4 && o[0] === k[0] && lev(o, k) <= 1) || k;
+};
 const person = (name) => (mem.people[keyOf(name)] ??= { name: String(name).trim(), facts: [], visits: 0, lastSeen: 0, firstSeen: Date.now() });
 
 export function rememberFact(name, fact, t = Date.now()) {
