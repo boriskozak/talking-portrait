@@ -59,6 +59,7 @@
     <div><label>{His} name</label><input type="text" id="set-name"></div>
     <div><label>{She} wake{s} when</label><select id="set-wake"><option value="name">{she} see{s} a face, {is} tapped, or hear{s} {his} name</option><option value="face">{she} see{s} a face or {is} tapped (never listen{s} otherwise)</option></select></div>
     <div><label>Names to listen for (comma separated)</label><input type="text" id="set-names"></div>
+    <div><label><input type="checkbox" id="set-smart"> Sharper answers (bigger voice model, about 6 to 7 times the cost)</label></div>
     <div><label>Volume <span id="volume-val"></span> <span style="opacity:.6">(leave the tablet's own volume all the way up)</span></label><input type="range" id="set-volume" min="1" max="100" step="1" style="width:100%"></div>
     <div><label>Talk limit per day (minutes)</label><input type="number" id="set-min"></div>
     <div><label>Quiet hours (no greeting when {she} see{s} a face; {his} name or a tap still wake{s} {her})</label><input type="time" id="set-quiet-start"> to <input type="time" id="set-quiet-end"></div>
@@ -80,7 +81,7 @@
     <div><button type="button" id="set-camcenter">Center {his} gaze on me</button> <span id="camcenter-msg" class="hint">Stand where {she} should look straight at you, then tap.</span></div>
   </div>
   <label>Who {she} {is}</label><textarea id="set-persona"></textarea>
-  <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-reload">Reload app (get updates)</button><button id="set-testlookup">Test web lookup</button><span id="testlookup-msg"></span><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
+  <div><button id="set-save">Save</button><button id="set-close">Close</button><button id="set-reload">Reload app (get updates)</button><button id="set-testlookup">Test web lookup</button><label><input type="checkbox" id="set-transcripts"> Keep transcripts for 30 days</label><span id="transcripts-hint">Read them on your phone at this address + /transcripts.html (asks for the device token).</span><span id="testlookup-msg"></span><button id="set-export">Export memory</button><button id="set-restore">Restore from backup</button><button id="set-tidy">Tidy memory now</button><button id="set-wipe">Erase all memory</button><button id="set-reset">Reset settings</button></div>
 </div>
 <div id="voicerec" hidden style="position:fixed;inset:0;z-index:20;background:rgba(10,7,4,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vw;text-align:center">
   <div style="color:#c9a24a;font-size:20px;margin-bottom:18px" id="voicerec-title">Read this out loud, at a normal volume</div>

@@ -22,7 +22,7 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 const log = (...a) => { console.log(...a); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-24 v13 (greets you every time you stop by)";
+const BUILD = "2026-12-25 v14 (transcripts, switch by voice, sharper answers)";
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 
 // Words for the character's pronoun. Templates use {she} {her} (object) {his} (possessive) {is} {has} {s} (verb ending).
@@ -120,12 +120,33 @@ const tools = {
   forget_person: ({ name }) => memory.forgetPerson(name),
   set_expression: ({ mood }) => { portrait.setExpression(mood); return "ok"; },
   note_to_self: ({ note }) => memory.noteToSelf(note),
+  switch_character: ({ character }) => {
+    const want = String(character || "").toLowerCase(), id = /george/.test(want) ? "george" : /\bmo\b|momo|moe/.test(want) ? "mo" : /ruby|lady/.test(want) ? "ruby" : null;
+    if (!id) return "UNKNOWN: the portraits are Lady Ruby, George and Mo. Ask which one they meant.";
+    if (id === config.character) return "You are already that portrait. Say so, charmingly.";
+    setTimeout(() => switchTo(id), 300);
+    return "ok: say your one-line farewell now; the frame changes as soon as you finish.";
+  },
   set_volume: ({ level }) => { const v = Math.round(Math.min(100, Math.max(1, +level || 100))); saveConfig({ volume: v }); applyVolume(); return `volume is now ${v}%`; },
   end_conversation: () => { setTimeout(() => endWhenQuiet(), 300); return "ok"; },
 };
+function switchTo(id, tries = 0) {
+  if (S.voice?.botSpeaking && tries < 40) return setTimeout(() => switchTo(id, tries + 1), 250);
+  try { sessionStorage.setItem("portrait.switched", "1"); } catch {}
+  saveConfig({ character: id, characterName: undefined, wakeNames: undefined, persona: undefined });
+  const u = new URL(location.href); u.searchParams.set("autostart", "1"); location.href = u.toString();
+}
 function endWhenQuiet(tries = 0) { if (S.voice.botSpeaking && tries < 40) return setTimeout(() => endWhenQuiet(tries + 1), 250); S.voice.stop("goodbye"); }
 
+// ---- transcripts for debugging: what was said and which tools ran, per conversation (viewable at /transcripts.html)
+function sendTranscript(lines, who, why, secs) {
+  if (config.transcripts === false || !lines.some((l) => l.who === "them" || l.who === "her")) return;
+  const rec = { startedAt: S.convoStart || Date.now() - secs * 1000, seconds: Math.round(secs), character: config.characterName, reason: S.convoReason, ended: why, who,
+    model: config.smart ? "smart" : "standard", version: BUILD, lines };
+  fetch("api/transcript", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify(rec) }).catch(() => {});
+}
 async function converse(reason) {
+  S.convoStart = Date.now(); S.convoReason = reason;
   if (S.busy || S.muted) return;
   if (overBudget()) { log("daily talk limit reached"); portrait.setExpression("sleepy"); return; }
   S.busy = true;
@@ -182,12 +203,14 @@ async function boot() {
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
-    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t }); if (S.voice.mode === "eavesdrop" && heardName(t)) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
-    botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t }); },
+    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() }); if (S.voice.mode === "eavesdrop" && heardName(t)) { portrait.setExpression("surprised"); setTimeout(() => portrait.setExpression("warm"), 900); S.lines.push({ who: "them", text: t }); S.voice.engage(); } },
+    botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
+    tool: (name, args, out) => { if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
     closed: (why, secs) => { memory.addSeconds(secs); S.lastConvoEnd = Date.now(); $("dot-mic").className = "dot"; portrait.setAwake(false); portrait.setMouth(0); portrait.setExpression("neutral"); log("conversation ended:", why || "", Math.round(secs) + "s");
       const lines = S.lines, who = [...S.who]; S.lines = [];
-      memory.reflect(lines, who).then((d) => d && log("diary:", d.diary)).catch((e) => log("diary failed:", e.message)); },
+      sendTranscript(lines, who, why, secs);
+      memory.reflect(lines.filter((l) => l.who !== "tool"), who).then((d) => d && log("diary:", d.diary)).catch((e) => log("diary failed:", e.message)); },
   } });
 
   if (stream.getVideoTracks().length) {
@@ -195,6 +218,8 @@ async function boot() {
     S.vision.start(new MediaStream(stream.getVideoTracks())).then(() => { $("dot-cam").className = "dot warm"; log("eyes ready"); applyDebugCam(); applyCamera(); }).catch((e) => log("vision failed:", e.message));
   }
   refreshWeather(); setInterval(refreshWeather, 30 * 60e3);
+  // just switched portraits by voice: the new one announces itself
+  try { if (sessionStorage.getItem("portrait.switched")) { sessionStorage.removeItem("portrait.switched"); setTimeout(() => converse("switched"), 2500); } } catch {}
   setInterval(() => { if (!S.voice.open) memory.tidy().then((did) => did && log("memory tidied")).catch((e) => log("tidy failed:", e.message)); }, 20 * 60e3);
 
   let last = performance.now(); S.loopRunning = true;
@@ -294,7 +319,7 @@ function openSettings() {
   applyPronouns();
   const p = $("settings"); p.hidden = false;
   $("set-name").value = config.characterName; $("set-wake").value = config.wakeMode; $("set-names").value = config.wakeNames.join(", ");
-  $("set-musename").value = config.museName || "Muse"; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
+  $("set-musename").value = config.museName || "Muse"; $("set-smart").checked = !!config.smart; $("set-transcripts").checked = config.transcripts !== false; $("set-token").value = config.deviceToken; $("set-lat").value = config.lat; $("set-lon").value = config.lon; $("set-min").value = config.dailyMinutes; $("set-quiet-start").value = config.quietStart; $("set-muse").value = config.museAccess || ""; $("set-museon").checked = !!config.museOn; $("set-volume").value = config.volume ?? 100; $("volume-val").textContent = `${config.volume ?? 100}%`; $("set-voiceunlock").checked = !!config.voiceUnlock; showVoices(); $("muse-status").textContent = (S.health?.muse || []).length ? `Muse bridges on the server: ${S.health.muse.join(", ")}.` : "No Muse bridge set up on the server yet."; $("set-quiet-end").value = config.quietEnd; $("set-debug").checked = config.debug; $("set-debugcam").checked = !!config.debugCam; $("set-camrot").value = String(config.camRotate ?? "auto"); $("set-camflip").checked = !!config.camFlip;
   $("set-persona").value = config.persona; $("set-brain").value = config.brain; fillCharacterList();
   // labels from measuring each voice's pitch: some read clearly female, some male, two depend on her speaking style
   const VOICES = [["coral", "female"], ["marin", "female"], ["sage", "female, breathy"], ["ballad", "low, female with her style"], ["shimmer", "low, often sounds male"],
@@ -333,7 +358,7 @@ $("set-save").onclick = () => {
   saveConfig({ voice: $("set-voice").value === (m.voice || "marin") ? undefined : $("set-voice").value, characterName: $("set-name").value.trim() === m.name ? undefined : $("set-name").value.trim(),
     wakeNames: same(names, m.wakeNames) ? undefined : names, persona: $("set-persona").value === m.persona ? undefined : $("set-persona").value });
   applyCharacter(m); applyPronouns();
-  saveConfig({ museName: $("set-musename").value.trim() || "Muse", wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), volume: +$("set-volume").value || 100, museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
+  saveConfig({ smart: $("set-smart").checked, transcripts: $("set-transcripts").checked, museName: $("set-musename").value.trim() || "Muse", wakeMode: $("set-wake").value, deviceToken: $("set-token").value.trim(), lat: +$("set-lat").value, lon: +$("set-lon").value, dailyMinutes: +$("set-min").value, quietStart: $("set-quiet-start").value || "00:00", museAccess: $("set-muse").value.trim(), volume: +$("set-volume").value || 100, museOn: $("set-museon").checked, voiceUnlock: $("set-voiceunlock").checked, quietEnd: $("set-quiet-end").value || "06:30", debug: $("set-debug").checked, debugCam: $("set-debugcam").checked, camRotate: $("set-camrot").value, camFlip: $("set-camflip").checked, brain: $("set-brain").value });
   if (config.museOn) S.startTape?.();
   applyDebugCam(); applyCamera();
   $("settings").hidden = true; $("debug").hidden = !config.debug; refreshWeather();

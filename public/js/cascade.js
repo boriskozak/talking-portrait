@@ -73,7 +73,7 @@ export class Cascade {
         let ending = false;
         for (const call of msg.tool_calls) {
           let args = {}; try { args = JSON.parse(call.function.arguments || "{}"); } catch {}
-          let out; try { out = await this.tools[call.function.name]?.(args); } catch (e) { out = "error: " + e.message; }
+          let out; try { out = await this.tools[call.function.name]?.(args); } catch (e) { out = "error: " + e.message; } this.on.tool?.(call.function.name, args, out);
           if (call.function.name === "end_conversation") ending = true;
           this.messages.push({ role: "tool", tool_call_id: call.id, content: String(out ?? "ok") });
         }
