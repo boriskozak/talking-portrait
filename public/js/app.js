@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v23 (live logs at /logs.html)";
+const BUILD = "2026-12-25 v24 (knows the time, hears Mo better)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -108,6 +108,11 @@ async function askMuse({ question }) {
 
 // ---- web lookups (scores, news, hours): for everyone, done by the server with OpenAI's web search
 async function lookUp({ query }) {
+  const q = String(query || "");
+  if (/\b(time|date)\b|\bwhat day\b|\bday is it\b/i.test(q) && !/headline|weather|forecast|temperature/i.test(q) && !/\b(in|at) (?!the house|here|home)[a-z]/i.test(q.replace(/local|current|right now/gi, "")) && !/open|close|game|kick|start|news|score/i.test(q)) {
+    log("look up:", q, "(answered from the clock)");
+    return `It is ${new Date().toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit", month: "long", day: "numeric" })} here right now. Answer from that; no need to look it up next time.`;
+  }
   const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);
   try {
     const r = await fetch("api/lookup", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" },
@@ -254,7 +259,7 @@ async function boot() {
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
     userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() }); if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
-    tool: (name, args, out) => { if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
+    tool: (name, args, out) => { if (name !== "look_up") log("tool:", name, JSON.stringify(args || {}), "->", String(out ?? "").slice(0, 120)); if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
     closed: (why, secs, mode) => {
       if (mode === "eavesdrop") { S.lastConvoEnd = Date.now() - 2000; $("dot-mic").className = "dot"; S.lines = []; return; }   // just listening for her name: not a conversation, and reopen right away
