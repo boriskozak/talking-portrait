@@ -35,7 +35,7 @@ export function applyCharacter(meta) {
   if (!s.characterName) config.characterName = meta.name || DEFAULTS.characterName;
   if (!s.wakeNames) config.wakeNames = meta.wakeNames?.length ? meta.wakeNames : DEFAULTS.wakeNames;
   if (!s.persona) config.persona = meta.persona || DEFAULTS.persona;
-  if (!s.voice) config.voice = meta.voice || "marin";
+  config.voice = s.voices?.[config.character] || meta.voice || "marin";   // each portrait keeps its own voice choice
   config.voiceStyle = meta.voiceStyle || "";
   config.pronoun = meta.pronoun === "he" ? "he" : meta.pronoun === "they" ? "they" : "she";
 }
