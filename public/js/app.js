@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v25 (George: older, regal, a little doggish)";
+const BUILD = "2026-12-25 v26 (hangs up when you walk away, say bye, or tap)";
 setInterval(() => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const batch = logq.splice(0, logq.length);
@@ -257,7 +257,9 @@ async function boot() {
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
-    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() }); if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
+    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() });
+      // "Bye", "thanks, that's all", "good night": hang up once she's said her goodbye, even if she forgets to.
+      if (S.voice.mode === "talk" && t.split(/\s+/).length <= 7 && /\b(bye|goodbye|good ?night|see (you|ya)|that'?s all|that'?s it|talk later|nevermind|never mind)\b/i.test(t)) { const pc = S.voice.pc; setTimeout(() => { if (S.voice.pc === pc && S.voice.open) { log("hanging up: they said goodbye"); endWhenQuiet(); } }, 2500); } if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
     tool: (name, args, out) => { if (name !== "look_up") log("tool:", name, JSON.stringify(args || {}), "->", String(out ?? "").slice(0, 120)); if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
@@ -325,8 +327,11 @@ async function boot() {
     else if (S.tapPending && (!S.voice.mode || Date.now() - S.tapPending > 10e3)) { const t = S.tapPending; S.tapPending = 0; if (!S.voice.open && !S.busy && Date.now() - t < 10e3) converse("tap"); }   // keep listening while the room is talking
     // hang up when the room goes quiet
     if (S.voice.open && !S.voice.botSpeaking) {
-      const idle = Date.now() - S.voice.lastActivity, limit = S.voice.mode === "eavesdrop" ? 9000 : v?.main ? 40000 : 20000;
-      if (idle > limit || Date.now() - S.voice.startedAt > 12 * 60e3) S.voice.stop("quiet");
+      // In a conversation: 30 s of nobody talking to her with someone in front, 12 s once they've walked off. Chatter
+      // elsewhere in the room doesn't count, only turns she actually heard and answered.
+      const idle = Date.now() - S.voice.lastActivity, limit = S.voice.mode === "eavesdrop" ? 9000 : v?.main ? 30000 : 12000;
+      if (S.voice.mode === "talk" && S.voice.userTalking && v?.main) S.voice.lastActivity = Date.now();   // someone in front, mid-sentence
+      else if (idle > limit || Date.now() - S.voice.startedAt > 12 * 60e3) { log("hanging up:", v?.main ? "quiet" : "nobody in front"); S.voice.stop("quiet"); }
     }
     portrait.tick(now / 1000, dt);
     requestAnimationFrame(frame);
@@ -354,7 +359,7 @@ $("painting").addEventListener("pointerup", (e) => {
   // Already listening for her name (or about to be): don't hang up and redial, just have her turn and talk.
   if (S.voice.mode === "eavesdrop") { S.tapPending = Date.now(); S.convoStart = Date.now(); S.convoReason = "tap"; }
   else if (!S.voice.open) converse("tap");
-  else { portrait.setExpression("surprised"); S.voice.nudge("They just tapped your canvas again. React in a few words and carry on."); }
+  else { log("hanging up: tapped"); endWhenQuiet(); }   // tap while she's talking with you: hang up
 });
 $("dots").addEventListener("click", () => {
   S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted);
