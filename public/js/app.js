@@ -298,7 +298,12 @@ async function boot() {
     portrait.setViseme(S.voice.open && S.voice.viseme ? S.voice.viseme() : null);
     // her eyes follow the nearest face
     const v = S.vision;
-    if (v?.name && S.voice.mode === "talk") S.who.add(v.name);
+    if (v?.name && S.voice.mode === "talk" && !S.who.has(v.name)) {
+      // recognized someone after the conversation started (she was woken from across the room, then they walked up)
+      S.who.add(v.name); log("recognized mid-conversation:", v.name);
+      S.voice.tell(`You now see and recognize ${v.name} in front of you. If you were unsure who you were talking to, it is ${v.name}; greet them by name naturally, no fuss.`);
+    }
+    if (v?.main && v.best?.length && Date.now() - (S.faceLogAt || 0) > 6000) { S.faceLogAt = Date.now(); log("face:", v.best.map((b) => `${b.name} ${b.d.toFixed(2)}`).join(" / "), v.age?.() != null ? `age ~${Math.round(v.age())}` : "", "->", v.name || (v.maybe ? v.maybe.join(" or ") + "?" : "unsure")); }
     if (v?.main && (S.voice.mode === "talk" || v.main.size > 0.12)) { portrait.setAwake(true); portrait.setGaze(v.main.x * 1.7, v.main.y * 0.8 - 0.1); }
     else if (v?.motion && Date.now() - v.motion.at < 2500 && !S.voice.open) {
       // someone moving through the room: she follows them with her eyes, but doesn't start talking

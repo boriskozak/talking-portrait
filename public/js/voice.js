@@ -82,6 +82,8 @@ export class Voice {
     this.on.state?.("talk");
   }
 
+  // a quiet note for her to know, without making her say anything
+  tell(text) { this.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text }] } }); }
   nudge(text) { this.send({ type: "conversation.item.create", item: { type: "message", role: "system", content: [{ type: "input_text", text }] } }); this.send({ type: "response.create" }); }
 
   async handle(ev) {
