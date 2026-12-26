@@ -94,7 +94,7 @@ export function sessionConfig(env, body) {
         // person close in front, and a higher bar before speech counts, so background voices don't start turns or cut her off.
         noise_reduction: { type: focus(body) ? "near_field" : "far_field" },
         // the portraits' names, so a short one like "Mo" isn't written down as "man", "Mel" or "mouse"
-        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", language: "en", ...(body.names && !body.eavesdrop ? { prompt: `Names that may be said: ${String(body.names).slice(0, 300)}.` } : {}) },
+        transcription: { model: env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe", language: "en", },   // no name hint here either: it got read back into the transcript ("Names that may be said: ...")
         turn_detection: { type: "server_vad", create_response: !body.eavesdrop, interrupt_response: true, silence_duration_ms: 600, ...(focus(body) ? { threshold: 0.7 } : {}) },
       },
       output: { voice: pickVoice(env, body.voice) },

@@ -156,7 +156,7 @@ export function buildInstructions({ present, reason, weather, dark, looks, maybe
   if (present) {
     const p = mem.people[pk];
     lines.push("", `In front of you: ${present}.` + (p ? ` You have met ${p.visits} times. Last seen ${p.lastSeen ? ago(p.lastSeen) : "never"}.` : ""));
-  } else if (maybe) lines.push("", `In front of you: either ${maybe[0]} or ${maybe[1]}; your eyes can't tell which. Ask which one they are, playfully (for instance "${maybe[0]} or ${maybe[1]}? You two do look alike from up here"), then call learn_face with the name they give so you can tell them apart next time.`);
+  } else if (maybe) lines.push("", `In front of you: probably ${maybe[0]}, though it could be ${maybe[1]}; your eyes aren't sure. Greet them as ${maybe[0]} with a light touch of doubt (for instance "${maybe[0]}, is that you?"). If they say they're someone else, call learn_face with their real name so you know them next time.`);
   else lines.push("", "In front of you: nobody you recognize, or nobody in view." + (looks ? ` Someone is there who looks like ${looks}.` : ""));
   if (mem.sheet) lines.push("", "Who you have become:", mem.sheet);
   if (mem.self.length) lines.push("", "Your recent notes to yourself:", ...mem.self.slice(-8).map((n) => `- ${n.text} (${ago(n.t)})`));
