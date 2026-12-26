@@ -7,3 +7,4 @@ data/
 public/test.html
 *.log
 frame/previews/_asm/
+__pycache__/
