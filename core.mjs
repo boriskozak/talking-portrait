@@ -189,8 +189,14 @@ export async function handleApi(request, env) {
     await env.TRANSCRIPTS.put(`d:${new Date(at).toISOString().slice(0, 10)}:${at}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify(lines.slice(0, 400)), 2);
     return json({ ok: true });
   }
+  // Is anyone watching logs.html? The frame asks every 30 s (a read, which is cheap) and only sends lines when someone
+  // is, because every send is a write and the free plan allows 1,000 writes a day.
+  if (url.pathname === "/api/diag/wanted") {
+    return json({ ok: true, wanted: !!(env.TRANSCRIPTS && (await env.TRANSCRIPTS.get("diag:watching"))) });
+  }
   if (url.pathname === "/api/diag" && request.method === "GET") {
     if (!env.TRANSCRIPTS) return json({ ok: false, error: "no storage" }, 501);
+    if (!(await env.TRANSCRIPTS.get("diag:watching"))) await env.TRANSCRIPTS.put("diag:watching", "1", 10 / 1440).catch(() => {});   // one write per 10 minutes of watching
     const since = Number(url.searchParams.get("since")) || Date.now() - 15 * 60e3, out = [];
     for (const d of new Set([new Date(since).toISOString().slice(0, 10), new Date().toISOString().slice(0, 10)])) {
       const keys = (await env.TRANSCRIPTS.list(`d:${d}:`)).filter((k) => Number(k.split(":")[2]) >= since - 60e3);
