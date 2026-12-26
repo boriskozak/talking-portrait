@@ -181,7 +181,7 @@ async function converse(reason) {
 const words = (s) => ` ${String(s).toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
 // The transcriber sometimes "hears" its own hint (the list of her names) in a quiet clip, which used to wake her
 // right after a goodbye. Real people don't rattle off two of her name variants, or the hint's own wording.
-const echoOfHint = (t) => /addressing a talking portrait|names that may be said/i.test(t) || config.wakeNames.filter((n) => words(n).trim() && words(t).includes(words(n))).length >= 2;
+const echoOfHint = (t) => /addressing a talking portrait|names that may be said/i.test(t) || ((m) => m.filter((n) => !m.some((o) => o !== n && words(o).includes(words(n)))).length >= 2)(config.wakeNames.filter((n) => words(n).trim() && words(t).includes(words(n))));   // "lady" inside "lady ruby" counts once
 const heardName = (t) => { if (echoOfHint(t)) { log("ignored (transcriber echo):", t.slice(0, 80)); return false; } return config.wakeNames.some((n) => words(n).trim() && words(t).includes(words(n))); };
 // She heard her name (in the listening session, or in the pre-roll clip): perk up and answer.
 function wake(t, early = false) {
