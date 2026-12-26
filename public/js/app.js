@@ -22,14 +22,18 @@ if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 // Every log line also goes to the server in small batches (when transcripts are on), so logs.html can show it live.
 const logq = [];
-const log = (...a) => { console.log(...a); if (logq.length < 400) logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
+const log = (...a) => { console.log(...a); if (logq.length >= 400) logq.shift(); logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-25 v38 (no name hint in transcripts; asks is that you)";
-setInterval(() => {
+const BUILD = "2026-12-26 v39 (far fewer Cloudflare writes)";
+// Lines are kept on the tablet (the last 400) and sent only while someone has logs.html open, every 30 s.
+setInterval(async () => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
+  const h = { "content-type": "application/json", "x-device-token": config.deviceToken || "" };
+  const w = await fetch("api/diag/wanted", { headers: h }).then((r) => r.json()).catch(() => null);
+  if (!w?.wanted) return;
   const batch = logq.splice(0, logq.length);
-  fetch("api/diag", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify(batch) }).catch(() => {});
-}, 4000);
+  fetch("api/diag", { method: "POST", headers: h, body: JSON.stringify(batch) }).catch(() => {});
+}, 30e3);
 log("app started:", BUILD);
 const S = { lines: [], who: new Set(), health: {}, muted: false, weather: "", lastGreet: {}, lastSeen: {}, fresh: {}, faceSince: 0, speechMs: 0, floor: 0.01, busy: false, lastConvoEnd: 0, vision: null, voice: null, micLevel: 0 };
 

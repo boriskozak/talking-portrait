@@ -69,7 +69,7 @@ async function poll() {
     const d = r && (await r.json().catch(() => null));
     if (d?.ok) { lastOk = Date.now(); const fresh = d.lines.filter((l) => l.at > since); if (fresh.length) { since = fresh.at(-1).at; add(fresh); } }
     const ago = all.length ? Math.round((Date.now() - all.at(-1).at) / 1000) : null;
-    $("status").textContent = d?.ok ? `Live. ${all.length} lines. ${ago == null ? "Nothing from the frame yet." : `Last line ${ago}s ago.`} The frame sends every 4 s; lines can take a few more seconds to show up.` : "Can't reach the server, retrying...";
+    $("status").textContent = d?.ok ? `Live. ${all.length} lines. ${ago == null ? "Nothing from the frame yet." : `Last line ${ago}s ago.`} The frame starts sending within about 30 s of this page opening (it saves Cloudflare writes when nobody's watching), then every 30 s.` : "Can't reach the server, retrying...";
   }
   timer = setTimeout(poll, 3000);
 }
