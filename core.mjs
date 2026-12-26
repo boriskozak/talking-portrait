@@ -7,7 +7,7 @@ export const TOOLS = [
     parameters: { type: "object", properties: { name: { type: "string" }, age: { type: "number" }, about: { type: "string" } }, required: ["name"] } },
   { type: "function", name: "learn_face", description: "Call when the person in front of you is unknown and has just told you their name, so you recognize them next time. Also call it when someone tells you that you got their name wrong (\"I'm not Cleo, I'm Boris\"), or asks you to learn their face better.",
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
-  { type: "function", name: "forget_person", description: "Erase a person's face and notes when asked to forget them.",
+  { type: "function", name: "forget_person", description: "Erase a person's face and notes. Only when a grown-up clearly asks you to forget someone, and only after you have asked \"Are you sure? I will forget everything about them\" and they said yes. Never for jokes or games.",
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] } },
   { type: "function", name: "set_expression", description: "Change your painted expression to match the moment.",
     parameters: { type: "object", properties: { mood: { type: "string", enum: ["neutral", "amused", "surprised", "skeptical", "warm", "sleepy", "stern", "exasperated"] } }, required: ["mood"] } },

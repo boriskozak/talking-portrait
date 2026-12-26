@@ -97,10 +97,10 @@ export class Vision {
               this.lastDescriptor = f.descriptor; this.lastDescriptorAt = Date.now();
               if (this.learning) this.learning.push(f.descriptor);
               if (f.age != null) { (this.ages ??= []).push(f.age); if (this.ages.length > 7) this.ages.shift(); if (f.genderP > 0.75) this.gender = f.gender; }
-              this.name = matchFace(f.descriptor, this.age());
+              this.name = matchFace(f.descriptor, this.age()); this.maybe = matchFace.maybe;
             }
           } else {
-            if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; this.ages = []; this.gender = null; }
+            if (this.main && Date.now() - this.main.at > 1500) { this.main = null; this.name = null; this.maybe = null; this.ages = []; this.gender = null; }
             if (++this.sinceFace % 3 === 0) { this.probe++; this.prevGray = null; }   // auto, still unsure: try the next way round
           }
           this.count = faces.length; this.lastFaces = faces;

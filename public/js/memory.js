@@ -34,7 +34,7 @@ export function forgetPerson(name) {
 export function addFace(name, descriptor) {
   const k = keyOf(name); person(name);
   (mem.faces[k] ??= []).push(Array.from(descriptor, (v) => Math.round(v * 1e4) / 1e4));
-  if (mem.faces[k].length > 6) mem.faces[k].shift(); save();
+  if (mem.faces[k].length > 18) mem.faces[k].shift(); save();   // re-learning adds looks (angles, light) rather than replacing them
 }
 // Voiceprints (for the Muse voice unlock). Up to 3 recordings per person, e.g. close up and from across the room.
 export function addVoice(name, print) {
@@ -57,6 +57,7 @@ export function matchFace(descriptor, age = null, threshold = 0.5) {
   }
   scores.sort((a, b) => a.d - b.d);
   const [a, b] = scores;
+  matchFace.maybe = a && b && a.d < threshold && b.d < threshold + 0.04 && b.d - a.d < 0.04 ? [a.name, b.name] : null;   // e.g. two sisters
   if (!a || a.d > threshold || (b && b.d - a.d < 0.04)) return null;
   return a.name;
 }
@@ -135,7 +136,7 @@ const ago = (t) => { const m = (Date.now() - t) / 60e3; return m < 90 ? `${Math.
 const when = (t) => `${new Date(t).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} (${ago(t)})`;
 
 // The full briefing she gets at the start of each conversation.
-export function buildInstructions({ present, reason, weather, dark, looks }) {
+export function buildInstructions({ present, reason, weather, dark, looks, maybe }) {
   const now = new Date();
   const lines = [config.persona, "", "RULE: you have the look_up tool and the morning papers at your disposal. Whenever anyone asks about news, headlines, sports scores or games, opening hours, prices, or anything else happening in the world, call look_up FIRST and answer from what it returns (except the weather right now and the time or date here: you already know those, from the lines about outside and right now, so answer at once; look up forecasts). Never say you cannot see, cannot know or cannot follow such things; you are a portrait, but a well-informed one.", "RULE: answer what was actually asked, plainly and first, then add your flair in a sentence. When asked about yourself (your friends, family, tastes, history), give real specifics consistent with your story; never dodge a question with a quip.", (config.focus !== false ? "Other people may be talking elsewhere in the room. Talk with the person in front of you; ignore side conversations and fragments that were clearly not said to you, and if what you heard was not for you, answer in at most three words. " : "") + "If someone asks to talk to another portrait (Lady Ruby, George or Mo), say a one-line in-character farewell and call switch_character.", ...(config.outfitDesc ? ["", `Today you are wearing ${config.outfitDesc}. Mention it only if it comes up, or if someone compliments you.`] : []), ...(config.voiceStyle ? ["", "How your voice sounds: " + config.voiceStyle] : []), "",
     "How you speak: out loud. One or two short sentences per turn, then stop and let them talk. A longer answer only if they ask for a story or an explanation. Never narrate what you are doing or thinking (no \"let me think\", no \"let me respond\"): call tools silently and just talk. No lists, no stage directions, no emoji. Children live here, so everything stays kind and suitable for a seven year old. If someone is upset or asks something serious, drop the act and be plainly helpful.",
@@ -154,7 +155,8 @@ export function buildInstructions({ present, reason, weather, dark, looks }) {
   if (present) {
     const p = mem.people[pk];
     lines.push("", `In front of you: ${present}.` + (p ? ` You have met ${p.visits} times. Last seen ${p.lastSeen ? ago(p.lastSeen) : "never"}.` : ""));
-  } else lines.push("", "In front of you: nobody you recognize, or nobody in view." + (looks ? ` Someone is there who looks like ${looks}.` : ""));
+  } else if (maybe) lines.push("", `In front of you: either ${maybe[0]} or ${maybe[1]}; your eyes can't tell which. Ask which one they are, playfully (for instance "${maybe[0]} or ${maybe[1]}? You two do look alike from up here"), then call learn_face with the name they give so you can tell them apart next time.`);
+  else lines.push("", "In front of you: nobody you recognize, or nobody in view." + (looks ? ` Someone is there who looks like ${looks}.` : ""));
   if (mem.sheet) lines.push("", "Who you have become:", mem.sheet);
   if (mem.self.length) lines.push("", "Your recent notes to yourself:", ...mem.self.slice(-8).map((n) => `- ${n.text} (${ago(n.t)})`));
   const everyone = Object.values(mem.people);
