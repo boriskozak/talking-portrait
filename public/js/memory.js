@@ -8,7 +8,8 @@ const headers = () => ({ "content-type": "application/json", "x-device-token": c
 let backupTimer;
 const save = (quiet) => {
   mem.updatedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(mem));
-  if (!quiet) { clearTimeout(backupTimer); backupTimer = setTimeout(backup, 5000); }
+  // Back up at most every 10 minutes (each backup is a write, and the free plan allows 1,000 a day).
+  if (!quiet && !backupTimer) backupTimer = setTimeout(() => { backupTimer = null; backup(); }, Math.max(5000, 10 * 60e3 - (Date.now() - (save.lastBackup || 0))));
 };
 // "Lyla" and "Lila" are the same girl: a new name one letter off an existing person (same first letter, 4+ letters)
 // goes to that person instead of starting a stranger with no face and no facts.
@@ -77,6 +78,7 @@ export function wipeMemory() { for (const k of Object.keys(mem)) delete mem[k]; 
 
 // ---- backup to your own server, so a wiped tablet does not wipe her
 export async function backup() {
+  save.lastBackup = Date.now();
   try { const r = await fetch("api/memory", { method: "PUT", headers: headers(), body: JSON.stringify(mem) }); return r.ok; } catch { return false; }
 }
 export async function restore({ onlyIfEmpty = false } = {}) {
