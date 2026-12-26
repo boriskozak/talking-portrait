@@ -143,7 +143,7 @@ const tools = {
     return "ok: say your one-line farewell now; the frame changes as soon as you finish.";
   },
   set_volume: ({ level }) => { const v = Math.round(Math.min(100, Math.max(1, +level || 100))); saveConfig({ volume: v }); applyVolume(); return `volume is now ${v}%`; },
-  end_conversation: () => { setTimeout(() => endWhenQuiet(), 300); return "ok"; },
+  end_conversation: () => { S.byeAt = Date.now(); setTimeout(() => endWhenQuiet(), 300); return "ok"; },
 };
 function switchTo(id, tries = 0) {
   if (S.voice?.botSpeaking && tries < 40) return setTimeout(() => switchTo(id, tries + 1), 250);
@@ -268,7 +268,9 @@ async function boot() {
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
     userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() });
       // "Bye", "thanks, that's all", "good night": hang up once she's said her goodbye, even if she forgets to.
-      if (S.voice.mode === "talk" && t.split(/\s+/).length <= 7 && /\b(bye|goodbye|good ?night|see (you|ya)|that'?s all|that'?s it|talk later|nevermind|never mind)\b/i.test(t)) { const pc = S.voice.pc; setTimeout(() => { if (S.voice.pc === pc && S.voice.open) { log("hanging up: they said goodbye"); endWhenQuiet(); } }, 2500); } if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
+      const bye = t.split(/\s+/).length <= 7 && /\b(bye|goodbye|good ?night|see (you|ya)|that'?s all|that'?s it|talk later|nevermind|never mind)\b/i.test(t);
+      if (bye) S.byeAt = Date.now();   // they said goodbye (even while she was only listening): no walk-up greeting for a while
+      if (S.voice.mode === "talk" && bye) { const pc = S.voice.pc; setTimeout(() => { if (S.voice.pc === pc && S.voice.open) { log("hanging up: they said goodbye"); endWhenQuiet(); } }, 2500); } if (S.voice.mode === "eavesdrop" && heardName(t)) wake(t); },
     botText: (t) => { log("said:", t); S.lines.push({ who: "her", text: t, at: Date.now() }); },
     tool: (name, args, out) => { if (name !== "look_up") log("tool:", name, JSON.stringify(args || {}), "->", String(out ?? "").slice(0, 120)); if (S.voice.mode === "talk") S.lines.push({ who: "tool", text: `${name}(${JSON.stringify(args)}) -> ${String(out ?? "").slice(0, 600)}`, at: Date.now() }); },
     error: (m) => log("error:", m),
@@ -329,7 +331,7 @@ async function boot() {
       const facing = v?.main && v.main.size > 0.16;
       S.faceSince = facing ? S.faceSince || Date.now() : 0;
       const who = v?.name || "_any";
-      if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && S.fresh[who] && Date.now() - S.lastConvoEnd > 15e3 && !inQuietHours()) converse("face");
+      if (config.greetOnFace && facing && Date.now() - S.faceSince > 1200 && S.fresh[who] && Date.now() - S.lastConvoEnd > 15e3 && Date.now() - (S.byeAt || 0) > 180e3 && !inQuietHours()) converse("face");   // 3 minutes of peace after a goodbye
       else if (config.wakeMode === "name" && !S.voice.connecting && S.speechMs > 280 && Date.now() - S.lastConvoEnd > 2500) eavesdrop();
     }
     // while listening: once they've stopped talking, check the whole utterance (pre-roll included) for her name
