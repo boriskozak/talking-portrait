@@ -46,7 +46,7 @@ export const voiceName = (k) => mem.people[k]?.name || k;
 // Who is this face? Each person scores the average of their two closest saved looks. The winner has to be close
 // (under 0.5), clearly closer than the runner-up, and, if we know their age, not obviously the wrong age for the
 // camera's guess (a 40-year-old is never taken for an 8-year-old). Unsure means "don't know", and she asks.
-export function matchFace(descriptor, age = null, threshold = 0.5) {
+export function matchFace(descriptor, age = null, threshold = 0.54) {
   const scores = [];
   for (const [k, list] of Object.entries(mem.faces)) {
     const ds = list.map((d) => { let sum = 0; for (let i = 0; i < d.length; i++) { const x = d[i] - descriptor[i]; sum += x * x; } return Math.sqrt(sum); }).sort((a, b) => a - b);
@@ -56,6 +56,7 @@ export function matchFace(descriptor, age = null, threshold = 0.5) {
     scores.push({ name: p?.name || k, d: ds.length > 1 ? (ds[0] + ds[1]) / 2 : ds[0] + 0.03 });
   }
   scores.sort((a, b) => a.d - b.d);
+  matchFace.best = scores.slice(0, 2);   // for the live log, to tune these numbers on real faces
   const [a, b] = scores;
   matchFace.maybe = a && b && a.d < threshold && b.d < threshold + 0.04 && b.d - a.d < 0.04 ? [a.name, b.name] : null;   // e.g. two sisters
   if (!a || a.d > threshold || (b && b.d - a.d < 0.04)) return null;
