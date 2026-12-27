@@ -46,11 +46,33 @@ The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to p
 4. **Portrait.** In her settings, "Who may ask Muse": `Boris=boris` (the name she knows you by = the
    name in that command). Save.
 
-If `ruby-muse.local` doesn't resolve (some Windows setups), use the Pi's IP address from your router's app instead.
+### On Windows
+
+- **`ruby-muse.local` not found:** Windows often can't look up `.local` names. Run `ping -4 ruby-muse.local` (that sometimes works when ssh doesn't) or find the Pi in your router's app, and use its IP address everywhere instead: `ssh YOURNAME@192.168.x.x`.
+- **"Connection refused" on ssh:** the Pi is up but SSH isn't. Wait 2 minutes after the first boot (it restarts once). Still refused: put the card back in the PC and, in PowerShell, `New-Item E:\ssh -ItemType File` (your card's `bootfs` drive letter), then boot the Pi again.
+- **"running scripts is disabled" for `npx`:** use `npx.cmd` instead of `npx` in PowerShell.
+- **"Not logged in" from wrangler inside the pipe:** run `npx.cmd wrangler login` on its own first. It can't open the browser sign-in in the middle of a pipe.
+- **Run the wrangler step on the PC, not on the Pi.** The Pi has no `npx`. The `ssh ... muse-bridge-config` at the start of that command is what fetches the details from the Pi.
+- **If the first Muse you set up isn't yours,** name it in step 3: `muse-bridge-config hillary`, and in the portrait use `Hillary=hillary`.
 
 **Something not working?** Run `muse-bridge-test` on the Pi. It checks each hop in order (Meta's gadget service, the bridge, the
 Funnel address, then one short question to each Muse) and says which one is broken and what to try. `muse-bridge-test --quick`
 skips the questions, so nothing shows up in anyone's Muse chat.
+
+## Troubleshooting
+
+Start with `muse-bridge-test` on the Pi. It checks, in order, that Meta's gadget service is running and which Muse it's linked to, that the bridge answers, that the Funnel address answers from the internet, and then asks each Muse one short question the same way the portrait does. It names the first broken hop and what to try. `muse-bridge-test --quick` skips the questions.
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| She says "let me ask Squireel", then can't reach it; the log says `Muse failed: ...` | the frame and Cloudflare are fine, something past them isn't | `muse-bridge-test` on the Pi |
+| `bad secret` | Cloudflare's copy of the secret doesn't match the Pi | rerun step 3 from the PC |
+| `the Muse gadget service is not reachable` | Meta's service on the Pi is down | `sudo systemctl restart musegadget`, then `journalctl -u musegadget -n 40 --no-pager` |
+| `could not follow Muse's replies (HTTP 400)` | the side-chat ID was rejected. Real Muse wants a UUID; older versions of this bridge used the name `lady-ruby`, which only Meta's test Muse accepts | `git pull` in `talking-portrait`, then `sudo bash talking-portrait/tools/muse-bridge/setup.sh` |
+| Paired, doctor says OK, but questions still fail | the gadget service started before pairing finished | `sudo systemctl restart musegadget muse-bridge`; the journal should then say `registered with the Muse` and `the Muse is called ...` |
+| She says she can't ask Muse for that person | she didn't recognize them, or they aren't in "Who may ask Muse" | check the `face:` lines in her log; have them say "learn my face" |
+
+To test Meta's side without the bridge at all: `musegadget send-user-msg --session-id 8e8dcdc7-c87e-5ee2-b085-9b976d7c16b0 --wait 60 "Say hello in five words."` (that's the portrait's own side chat).
 
 Running `pi-setup.sh` again is safe: finished steps skip themselves. `sudo musegadget pair` reopens pairing,
 `sudo musegadget doctor` checks the Muse side, `systemctl status muse-bridge` checks the bridge.
