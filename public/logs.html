@@ -72,7 +72,7 @@ async function poll() {
     const ago = all.length ? Math.round((Date.now() - all.at(-1).at) / 1000) : null;
     $("status").textContent = d?.ok ? `Live. ${all.length} lines. ${ago == null ? "Nothing from the frame yet." : `Last line ${ago}s ago.`} The frame starts sending within about 30 s of this page opening (it saves Cloudflare writes when nobody's watching), then every 30 s.` : "Can't reach the server, retrying...";
   }
-  timer = setTimeout(poll, 3000);
+  timer = setTimeout(poll, 5000);
 }
 function start() { $("login").hidden = true; $("app").hidden = false; since = Date.now() - Number($("back").value) * 60e3; poll(); }
 function showLogin(msg = "") { $("app").hidden = true; $("login").hidden = false; $("loginmsg").textContent = msg; }

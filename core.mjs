@@ -180,13 +180,19 @@ export async function handleApi(request, env) {
   }
   // Live diagnostics: the frame sends its log lines in small batches; logs.html on a phone or laptop tails them.
   // Kept 2 days. Reading needs the device token, like transcripts.
+  // Live log, kept as ONE rolling key (the last 1,500 lines, 2 days): one read and one write per batch from the
+  // frame, one read per refresh of logs.html. Never a "list": Cloudflare's free plan allows only 1,000 lists a day,
+  // and listing on every refresh used them up in under an hour.
   if (url.pathname === "/api/diag" && request.method === "POST") {
     if (!env.TRANSCRIPTS) return json({ ok: false, error: "no storage" }, 501);
     const text = await request.text(); if (text.length > 100e3) return json({ ok: false, error: "too large" }, 413);
     let lines; try { lines = JSON.parse(text); } catch { return json({ ok: false, error: "bad json" }, 400); }
     if (!Array.isArray(lines) || !lines.length) return json({ ok: true });
-    const at = Number(lines[0].at) || Date.now();
-    await env.TRANSCRIPTS.put(`d:${new Date(at).toISOString().slice(0, 10)}:${at}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify(lines.slice(0, 400)), 2);
+    let cur = []; try { cur = JSON.parse((await env.TRANSCRIPTS.get("d:log")) || "[]"); } catch {}
+    const cutoff = Date.now() - 2 * 86400e3;
+    const all = cur.concat(lines.slice(0, 400).map((l) => ({ at: Number(l.at) || Date.now(), text: String(l.text || "").slice(0, 400) })))
+      .filter((l) => l.at > cutoff).sort((a, b) => a.at - b.at).slice(-1500);
+    await env.TRANSCRIPTS.put("d:log", JSON.stringify(all), 2);
     return json({ ok: true });
   }
   // Is anyone watching logs.html? The frame asks every 30 s (a read, which is cheap) and only sends lines when someone
@@ -197,13 +203,9 @@ export async function handleApi(request, env) {
   if (url.pathname === "/api/diag" && request.method === "GET") {
     if (!env.TRANSCRIPTS) return json({ ok: false, error: "no storage" }, 501);
     if (!(await env.TRANSCRIPTS.get("diag:watching"))) await env.TRANSCRIPTS.put("diag:watching", "1", 10 / 1440).catch(() => {});   // one write per 10 minutes of watching
-    const since = Number(url.searchParams.get("since")) || Date.now() - 15 * 60e3, out = [];
-    for (const d of new Set([new Date(since).toISOString().slice(0, 10), new Date().toISOString().slice(0, 10)])) {
-      const keys = (await env.TRANSCRIPTS.list(`d:${d}:`)).filter((k) => Number(k.split(":")[2]) >= since - 60e3);
-      for (const k of keys.slice(-60)) { const v = await env.TRANSCRIPTS.get(k); if (v) try { out.push(...JSON.parse(v).filter((l) => l.at > since)); } catch {} }
-    }
-    out.sort((a, b) => a.at - b.at);
-    return json({ ok: true, lines: out.slice(-1500) });
+    const since = Number(url.searchParams.get("since")) || Date.now() - 15 * 60e3;
+    let all = []; try { all = JSON.parse((await env.TRANSCRIPTS.get("d:log")) || "[]"); } catch {}
+    return json({ ok: true, lines: all.filter((l) => l.at > since).slice(-1500) });
   }
   // Pre-roll: the second or two of speech before the listening session connected ("Hey Lady Ruby, what's..."),
   // transcribed on its own so the wake word isn't lost. Body: a 16 kHz mono WAV. ?names= biases the transcriber.
