@@ -28,7 +28,7 @@ setInterval(() => { try { localStorage.setItem("portrait.logtail", JSON.stringif
 addEventListener("pagehide", () => { try { localStorage.setItem("portrait.logtail", JSON.stringify(logq)); } catch {} });
 const log = (...a) => { console.log(...a); if (logq.length >= 400) logq.shift(); logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-26 v41 (log survives a reload; mute is logged)";
+const BUILD = "2026-12-26 v42 (faster Muse: asks early, times each hop)";
 // Lines are kept on the tablet (the last 400) and sent only while someone has logs.html open, every 30 s.
 setInterval(async () => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
@@ -93,6 +93,25 @@ async function whoIsAsking() {
   return { who: key ? memory.voiceName(key) : null, how: "voice", why: key ? "match" : r.why, others: (v?.count || 0) > 0 };
 }
 const MN = () => config.museName || "Muse";   // what she calls the Muse out loud (Hillary's is Squireel)
+// Send the question to Muse the moment the words "ask Squireel" show up in what she heard, instead of waiting for her
+// to decide to use the tool and say "one moment" first. When the tool call then comes, it picks up the request that's
+// already on its way (within 30 s). Same permission checks as the tool: only someone allowed, recognized right now.
+const lev2 = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; };
+const mentionsMuse = (t) => { const n = MN().toLowerCase(); return String(t).toLowerCase().split(/[^a-z']+/).some((w) => w === "muse" || (n.length >= 4 && w.length >= 4 && lev2(w, n) <= 2)); };
+async function museRequest(key, seen, question) {
+  const t0 = performance.now();
+  const r = await fetch("api/muse", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ who: key, asker: seen, question: String(question || "").slice(0, 1000) }) });
+  const d = await r.json().catch(() => ({}));
+  d.total_ms = performance.now() - t0; d.startedAt = t0; return d;
+}
+async function maybeAskMuseEarly(text) {
+  if (!config.museOn || S.voice.mode !== "talk" || !mentionsMuse(text) || (S.museEarly && performance.now() - S.museEarly.at < 30e3)) return;
+  const seen = S.vision?.name, key = seen ? museAccess()[seen.toLowerCase()] : null;
+  if (!key) return;   // not someone allowed, in view: leave it to the tool, which explains why not
+  log("asking Muse early (heard", MN() + "):", text.slice(0, 80));
+  S.museEarly = { at: performance.now(), seen, key, promise: museRequest(key, seen, text).catch(() => ({ ok: false, error: "network" })) };
+}
+
 async function askMuse({ question }) {
   if (!config.museOn) return `REFUSED: the Muse upgrade is switched off in settings. Say you cannot consult ${MN()} right now, and answer only from what you already know.`;
   let asker;
@@ -106,8 +125,12 @@ async function askMuse({ question }) {
   log("asking Muse for", seen, "by", asker.how);
   const keepAlive = setInterval(() => { if (S.voice) S.voice.lastActivity = Date.now(); }, 3000);   // don't hang up while Muse thinks
   try {
-    const r = await fetch("api/muse", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify({ who: key, asker: seen, question: String(question || "").slice(0, 1000) }) });
-    const d = await r.json().catch(() => ({}));
+    const early = S.museEarly && S.museEarly.key === key && performance.now() - S.museEarly.at < 30e3 ? S.museEarly : null; S.museEarly = null;
+    const t0 = performance.now();
+    const d = early ? await early.promise : await museRequest(key, seen, question);
+    const s = (ms) => (ms / 1000).toFixed(1) + "s";
+    log(`Muse answered in ${s(performance.now() - t0)}${early ? ` (started early, ${s(t0 - early.at)} before she asked)` : ""}: Squireel ${d.muse_ms != null ? s(d.muse_ms) : "?"}, Cloudflare to the Pi and back ${d.bridge_ms != null && d.muse_ms != null ? s(d.bridge_ms - d.muse_ms) : "?"}, tablet to Cloudflare and back ${d.bridge_ms != null ? s(d.total_ms - d.bridge_ms) : "?"}${S.lastMuseAt ? `, last question ${Math.round((Date.now() - S.lastMuseAt) / 60e3)} min ago` : ", first question since loading"}`.replace("Squireel", MN()));
+    S.lastMuseAt = Date.now();
     if (!d.ok) { log("Muse failed:", d.error); return `FAILED: ${MN()} could not be reached (${d.error || "no answer"}). Say briefly, in character, that you can't reach ${MN()} right now, and suggest trying again later.`; }
     return `MUSE REPLIED (for ${seen}${asker.how === "voice" ? ", known by voice, not in view" : ""}): ${d.reply}\n\nPass this on in your own voice and manner, briefly.` + (others ? " Other people are in view, so leave out anything private or that would spoil a surprise, and offer to tell them later." : "");
   } catch (e) { return `FAILED: ${MN()} could not be reached. Say briefly, in character, that you can't reach ${MN()} right now.`; }
@@ -294,7 +317,7 @@ async function boot() {
   S.voice = new (brain === "pipeline" ? Cascade : Voice)({ mic, audioEl: $("voice"), audioCtx, tools, on: {
     userSpeaking: (on) => S.tape?.mark(on ? "start" : "stop"),
     state: (m) => { $("dot-mic").className = "dot " + (m === "talk" ? "live" : "warm"); if (m === "talk") portrait.setAwake(true); },
-    userText: (t) => { log("heard:", t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() });
+    userText: (t) => { log("heard:", t); maybeAskMuseEarly(t); if (S.voice.mode === "talk") S.lines.push({ who: "them", text: t, at: Date.now() });
       // "Bye", "thanks, that's all", "good night": hang up once she's said her goodbye, even if she forgets to.
       const bye = t.split(/\s+/).length <= 7 && /\b(bye|goodbye|good ?night|see (you|ya)|that'?s all|that'?s it|talk later|nevermind|never mind)\b/i.test(t);
       if (bye) S.byeAt = Date.now();   // they said goodbye (even while she was only listening): no walk-up greeting for a while

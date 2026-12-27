@@ -234,11 +234,13 @@ export async function handleApi(request, env) {
     if (!b?.url || !b?.secret) return json({ ok: false, error: "no Muse bridge for that person" }, 404);
     const question = String(body.question || "").slice(0, 1000).trim();
     if (!question) return json({ ok: false, error: "no question" }, 400);
+    const t0 = Date.now();
     try {
       const r = await fetch(b.url.replace(/\/$/, "") + "/ask", { method: "POST", headers: { authorization: `Bearer ${b.secret}`, "content-type": "application/json" },
         body: JSON.stringify({ question, asker: String(body.asker || "").slice(0, 40) }), signal: AbortSignal.timeout(110e3) });
       const data = await r.json().catch(() => ({}));
-      return json(data.ok ? { ok: true, reply: String(data.reply || "").slice(0, 4000) } : { ok: false, error: data.error || `bridge said ${r.status}` });
+      const timing = { bridge_ms: Date.now() - t0, ...(Number.isFinite(data.muse_ms) ? { muse_ms: data.muse_ms } : {}) };   // Cloudflare -> Pi -> Muse and back
+      return json(data.ok ? { ok: true, reply: String(data.reply || "").slice(0, 4000), ...timing } : { ok: false, error: data.error || `bridge said ${r.status}`, ...timing });
     } catch (e) { return json({ ok: false, error: "the Muse bridge at home is not reachable" }); }
   }
   if (url.pathname === "/api/session" && request.method === "POST") {

@@ -61,7 +61,7 @@ def add_gadget(name):
 
 def ask_muse(question, asker, sock=SOCKET):
     framing = (f"(From the talking portrait on the wall at home. {asker} is asking out loud and the answer will be "
-               f"spoken aloud in the room, so keep it short, plain and speakable: two or three sentences, no lists or links.)\n\n")
+               f"spoken aloud in the room, so keep it short, plain and speakable: one or two sentences, no lists or links.)\n\n")
     req = {"message": framing + question, "session_id": SESSION_ID, "wait": WAIT_S}
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(WAIT_S + 30)
@@ -114,11 +114,13 @@ class Handler(BaseHTTPRequestHandler):
         question = str(body.get("question", "")).strip()[:MAX_QUESTION]
         asker = str(body.get("asker", "someone")).strip()[:40] or "someone"
         if not question: return self._send(400, {"ok": False, "error": "no question"})
+        t0 = time.monotonic()
         try:
             reply, err = ask_muse(question, asker, sock)
         except OSError as e:
             return self._send(503, {"ok": False, "error": f"the Muse gadget service is not reachable ({e.__class__.__name__})"})
-        self._send(200, {"ok": True, "reply": reply} if reply else {"ok": False, "error": err})
+        muse_ms = round((time.monotonic() - t0) * 1000)   # how long Muse itself took: handed over, thought, answered
+        self._send(200, {"ok": True, "reply": reply, "muse_ms": muse_ms} if reply else {"ok": False, "error": err, "muse_ms": muse_ms})
 
 def main():
     if "--new-secret" in sys.argv:
