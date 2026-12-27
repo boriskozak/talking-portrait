@@ -8,7 +8,7 @@ the kids included, gets a polite no.
 tablet  ->  Cloudflare worker (/api/muse)  ->  this bridge on a Linux box at home  ->  Meta's Muse gadget service  ->  your Muse
 ```
 
-Questions go to a side chat called `lady-ruby`, so they stay out of your main Muse chat.
+Questions go to their own side chat (a fixed ID made from the portrait's name), so they stay out of your main Muse chat.
 
 ## What you need
 

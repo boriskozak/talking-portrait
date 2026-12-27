@@ -12,7 +12,7 @@ Standard library only. Locked with a long random secret that lives only on this 
                                                  with its own secret and its own gadget socket
     GET  /health                                 -> {"ok": true}   (no secret needed, says nothing else)
 """
-import hmac, json, os, secrets, socket, sys, threading, time
+import hmac, json, os, secrets, socket, sys, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("MUSE_BRIDGE_PORT", "8790"))
@@ -21,7 +21,9 @@ SECRET_FILE = os.environ.get("MUSE_BRIDGE_SECRET_FILE", "/etc/muse-bridge/secret
 GADGETS_DIR = os.environ.get("MUSE_BRIDGE_GADGETS_DIR", os.path.join(os.path.dirname(SECRET_FILE), "gadgets"))
 import re
 NAME_RE = re.compile(r"[a-z0-9_-]{1,32}")
-SESSION_ID = os.environ.get("MUSE_BRIDGE_SESSION", "lady-ruby")   # a side chat, so her questions stay out of the main chat
+# A side chat, so her questions stay out of the main chat. Real Muse wants a UUID here (a plain name like "lady-ruby"
+# got HTTP 400; Meta's test Muse took anything), so it's a fixed UUID made from the portrait's name: same chat every time.
+SESSION_ID = os.environ.get("MUSE_BRIDGE_SESSION") or str(uuid.uuid5(uuid.NAMESPACE_URL, "talking-portrait/lady-ruby"))
 WAIT_S = int(os.environ.get("MUSE_BRIDGE_WAIT", "90"))
 MAX_QUESTION = 1000
 PER_MINUTE = 6                                                    # plenty for a portrait, little for anyone abusing it
