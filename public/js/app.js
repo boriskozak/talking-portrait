@@ -21,17 +21,21 @@ const portrait = new PaintedPortrait($("painting"), character.image, character.r
 if (character.face) portrait.setFaceFrames(character.face.atlas, character.face.json);
 if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet. Press and hold anywhere (or press S), then tap Mark the face.")), 1500);
 // Every log line also goes to the server in small batches (when transcripts are on), so logs.html can show it live.
-const logq = [];
+const logq = (() => { try { const t = JSON.parse(localStorage.getItem("portrait.logtail") || "[]"); localStorage.removeItem("portrait.logtail"); return Array.isArray(t) ? t.slice(-400) : []; } catch { return []; } })();
+// Lines not sent yet are also kept in this browser, so a reload (or her reloading herself) doesn't lose the last
+// half-minute before it, which is exactly the part you want when something went wrong.
+setInterval(() => { try { localStorage.setItem("portrait.logtail", JSON.stringify(logq)); } catch {} }, 2000);
+addEventListener("pagehide", () => { try { localStorage.setItem("portrait.logtail", JSON.stringify(logq)); } catch {} });
 const log = (...a) => { console.log(...a); if (logq.length >= 400) logq.shift(); logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-26 v40 (gets the mic back after the phone sleeps)";
+const BUILD = "2026-12-26 v41 (log survives a reload; mute is logged)";
 // Lines are kept on the tablet (the last 400) and sent only while someone has logs.html open, every 30 s.
 setInterval(async () => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
   const h = { "content-type": "application/json", "x-device-token": config.deviceToken || "" };
   const w = await fetch("api/diag/wanted", { headers: h }).then((r) => r.json()).catch(() => null);
   if (!w?.wanted) return;
-  const batch = logq.splice(0, logq.length);
+  const batch = logq.splice(0, logq.length); try { localStorage.removeItem("portrait.logtail"); } catch {}
   fetch("api/diag", { method: "POST", headers: h, body: JSON.stringify(batch) }).catch(() => {});
 }, 30e3);
 log("app started:", BUILD);
@@ -405,7 +409,7 @@ $("painting").addEventListener("pointerup", (e) => {
   else if (Date.now() - (S.lastTapEnd || 0) > 1500) { S.lastTapEnd = Date.now(); log("hanging up: tapped"); endWhenQuiet(); }   // tap while she's talking with you: hang up
 });
 $("dots").addEventListener("click", () => {
-  S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted);
+  S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted); log(S.muted ? "muted (the dots were tapped)" : "unmuted");
   S.voice?.mic.getAudioTracks().forEach((t) => (t.enabled = !S.muted));
   if (S.muted) S.voice?.stop("muted"); flash(S.muted ? pr("Not listening. Tap the dots to turn {his} ears back on.") : "Listening again.");
 });
