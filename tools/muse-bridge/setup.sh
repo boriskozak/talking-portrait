@@ -9,6 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -S /run/musegadget/musegadget.sock ] || echo "Note: the Muse gadget service isn't running yet. Install and pair it first (see README)."
 install -d -m 755 /opt/muse-bridge && install -m 755 "$HERE/muse_bridge.py" /opt/muse-bridge/muse_bridge.py
 install -m 755 "$HERE/muse-bridge-config" /usr/local/bin/muse-bridge-config
+install -m 755 "$HERE/muse-bridge-test" /usr/local/bin/muse-bridge-test
 install -d -m 750 -o "$WHO" /etc/muse-bridge
 if [ "${1:-}" = "--new-secret" ] || [ ! -s /etc/muse-bridge/secret ]; then
   sudo -u "$WHO" env MUSE_BRIDGE_SECRET_FILE=/etc/muse-bridge/secret python3 /opt/muse-bridge/muse_bridge.py --new-secret >/dev/null

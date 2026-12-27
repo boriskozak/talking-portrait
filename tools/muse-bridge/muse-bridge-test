@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Checks every hop on the Pi side, in order, and says which one is broken:
+#   muse-bridge-test            the gadget service, the bridge, the Funnel address, then one question to each Muse
+#   muse-bridge-test --quick    everything except the questions (asks nothing, so nothing shows up in anyone's Muse)
+# Each question goes to the portrait's side chat, so a short "hello" will show up there in that person's Muse app.
+set -uo pipefail
+SECRET_FILE="${MUSE_BRIDGE_SECRET_FILE:-/etc/muse-bridge/secret}"
+GADGETS_DIR="${MUSE_BRIDGE_GADGETS_DIR:-$(dirname "$SECRET_FILE")/gadgets}"
+PORT="${MUSE_BRIDGE_PORT:-8790}"
+QUICK=0; [ "${1:-}" = "--quick" ] && QUICK=1
+ok() { printf '  \033[32mOK\033[0m    %s\n' "$*"; }
+bad() { printf '  \033[31mFAIL\033[0m  %s\n' "$*"; FAILED=1; }
+FAILED=0
+read_file() { cat "$1" 2>/dev/null || sudo cat "$1"; }
+
+echo "Muse bridge check"
+
+# 1. Meta's gadget service (one per Muse)
+for unit in $(systemctl list-units --all --plain --no-legend 'musegadget*.service' 2>/dev/null | awk '{print $1}'); do
+  if systemctl is-active --quiet "$unit"; then
+    name="$(journalctl -u "$unit" -n 200 --no-pager 2>/dev/null | grep -o 'the Muse is called [^ ]*' | tail -1 | cut -d' ' -f5)"
+    ok "$unit is running${name:+, linked to the Muse called $name}"
+  else
+    bad "$unit is not running. Try: sudo systemctl restart $unit   (then: journalctl -u $unit -n 40 --no-pager)"
+  fi
+done
+
+# 2. The bridge itself, on the Pi
+if curl -s -m 5 "http://127.0.0.1:$PORT/health" | grep -q '"ok": true'; then ok "bridge answers on the Pi (port $PORT)"
+else bad "bridge isn't answering on the Pi. Try: sudo systemctl restart muse-bridge   (then: systemctl status muse-bridge --no-pager)"; fi
+
+# 3. The public Funnel address Cloudflare uses
+HOST="$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null)"
+if [ -z "$HOST" ]; then bad "Tailscale isn't signed in. Run: sudo tailscale up"
+elif curl -s -m 10 "https://$HOST/health" | grep -q '"ok": true'; then ok "reachable from the internet at https://$HOST"
+else bad "https://$HOST doesn't answer. Try: sudo tailscale funnel --bg $PORT"; fi
+
+# 4. One short question per Muse, through the bridge, the same way the portrait asks
+if [ "$QUICK" = 1 ]; then echo "  (skipped the questions: --quick)"
+else
+  ask() {   # ask <label> <path> <secret>
+    out="$(curl -s -m 120 -X POST "http://127.0.0.1:$PORT$2" -H "authorization: Bearer $3" -H "content-type: application/json" \
+      -d '{"question":"This is a connection test. Reply with just: the bridge works.","asker":"the setup test"}')"
+    reply="$(printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(("OK " + d.get("reply","")) if d.get("ok") else ("FAIL " + d.get("error","no answer")))' 2>/dev/null || echo "FAIL the bridge sent back something unreadable")"
+    case "$reply" in OK*) ok "$1 answered: ${reply#OK }";; *) bad "$1: ${reply#FAIL }";; esac
+  }
+  if s="$(read_file "$SECRET_FILE")" && [ -n "$s" ]; then ask "the main Muse" "/ask" "$s"; else bad "can't read $SECRET_FILE (run setup.sh first)"; fi
+  for g in "$GADGETS_DIR"/*.json; do
+    [ -e "$g" ] || continue
+    n="$(basename "$g" .json)"; s="$(read_file "$g" | python3 -c 'import json,sys; print(json.load(sys.stdin)["secret"])')"
+    ask "$n's Muse" "/$n/ask" "$s"
+  done
+fi
+
+echo
+if [ "$FAILED" = 0 ]; then echo "All good on the Pi. If the portrait still can't reach Muse, the problem is in Cloudflare (MUSE_BRIDGES) or the portrait's settings."
+else echo "Fix the first FAIL above and run muse-bridge-test again."; exit 1; fi

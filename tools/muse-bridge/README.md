@@ -48,6 +48,10 @@ The Pi can live anywhere with power and Wi-Fi. Bluetooth is only used once, to p
 
 If `ruby-muse.local` doesn't resolve (some Windows setups), use the Pi's IP address from your router's app instead.
 
+**Something not working?** Run `muse-bridge-test` on the Pi. It checks each hop in order (Meta's gadget service, the bridge, the
+Funnel address, then one short question to each Muse) and says which one is broken and what to try. `muse-bridge-test --quick`
+skips the questions, so nothing shows up in anyone's Muse chat.
+
 Running `pi-setup.sh` again is safe: finished steps skip themselves. `sudo musegadget pair` reopens pairing,
 `sudo musegadget doctor` checks the Muse side, `systemctl status muse-bridge` checks the bridge.
 
