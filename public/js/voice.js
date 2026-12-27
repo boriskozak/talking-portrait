@@ -88,7 +88,7 @@ export class Voice {
 
   async handle(ev) {
     switch (ev.type) {
-      case "input_audio_buffer.speech_started": this.userTalking = true; this.on.userSpeaking?.(true); break;
+      case "input_audio_buffer.speech_started": this.userTalking = true; this.talkingSince = Date.now(); this.on.userSpeaking?.(true); break;
       case "input_audio_buffer.speech_stopped": this.userTalking = false; this.on.userSpeaking?.(false); break;
       case "conversation.item.input_audio_transcription.completed": this.lastActivity = Date.now(); this.on.userText?.(ev.transcript || ""); break;
       case "output_audio_buffer.started": this.botSpeaking = true; break;

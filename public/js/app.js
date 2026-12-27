@@ -24,7 +24,7 @@ if (!character.rig) setTimeout(() => flash(pr("{His} face hasn't been marked yet
 const logq = [];
 const log = (...a) => { console.log(...a); if (logq.length >= 400) logq.shift(); logq.push({ at: Date.now(), text: a.map((x) => (typeof x === "string" ? x : x?.message || JSON.stringify(x))).join(" ").slice(0, 400) }); if (config.debug) { const d = $("debug"); d.hidden = false; d.textContent = (a.join(" ") + "\n" + d.textContent).slice(0, 1800); } };
 // Bump on every change, so you can tell from her settings which build the tablet is running.
-const BUILD = "2026-12-26 v39 (far fewer Cloudflare writes)";
+const BUILD = "2026-12-26 v40 (gets the mic back after the phone sleeps)";
 // Lines are kept on the tablet (the last 400) and sent only while someone has logs.html open, every 30 s.
 setInterval(async () => {
   if (!logq.length || config.transcripts === false || !navigator.onLine) return;
@@ -155,7 +155,11 @@ function switchTo(id, tries = 0) {
   saveConfig({ character: id, characterName: undefined, wakeNames: undefined, persona: undefined });
   const u = new URL(location.href); u.searchParams.set("autostart", "1"); location.href = u.toString();
 }
-function endWhenQuiet(tries = 0) { if (S.voice.botSpeaking && tries < 40) return setTimeout(() => endWhenQuiet(tries + 1), 250); S.voice.stop("goodbye"); }
+function endWhenQuiet(tries = 0, pc = S.voice.pc) {
+  if (S.voice.pc !== pc || !pc) return;   // that conversation already ended (another tap, a goodbye): never hang up the next one
+  if (S.voice.botSpeaking && tries < 40) return setTimeout(() => endWhenQuiet(tries + 1, pc), 250);
+  S.voice.stop("goodbye");
+}
 
 // ---- transcripts for debugging: what was said and which tools ran, per conversation (viewable at /transcripts.html)
 function sendTranscript(lines, who, why, secs) {
@@ -165,8 +169,8 @@ function sendTranscript(lines, who, why, secs) {
   fetch("api/transcript", { method: "POST", headers: { "content-type": "application/json", "x-device-token": config.deviceToken || "" }, body: JSON.stringify(rec) }).catch(() => {});
 }
 async function converse(reason) {
-  S.convoStart = Date.now(); S.convoReason = reason;
   if (S.busy || S.muted) return;
+  S.convoStart = Date.now(); S.convoReason = reason;
   if (overBudget()) { log("daily talk limit reached"); portrait.setExpression("sleepy"); return; }
   S.busy = true;
   try {
@@ -255,6 +259,22 @@ async function boot() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return; }
   }
   const mic = new MediaStream(stream.getAudioTracks());
+  // Phones pause or end the microphone when the screen turns off or you switch apps, and it doesn't always come back:
+  // every conversation after that is silent until a reload. So notice, and reload by ourselves.
+  const micLost = (why) => { if (S.micLost) return; S.micLost = true; log("microphone lost (" + why + "); reloading to get it back"); S.voice?.stop?.("mic lost"); setTimeout(() => location.reload(), 800); };
+  S.micLost = false; S.micLostFn = micLost;
+  for (const t of mic.getAudioTracks()) {
+    t.addEventListener("ended", () => micLost("it was switched off"));
+    // muted = the system stopped giving us sound; if it's still muted 5 s later while she's on screen, get it back
+    t.addEventListener("mute", () => setTimeout(() => { if (t.muted && !document.hidden) micLost("the system muted it"); }, 5000));
+  }
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    audioCtx.resume?.().catch(() => {});
+    const t = mic.getAudioTracks()[0];
+    if (hiddenAt && Date.now() - hiddenAt > 5000 && (!t || t.readyState === "ended" || t.muted)) micLost("the screen was off or another app was open");
+  });
   const micAn = audioCtx.createAnalyser(); micAn.fftSize = 1024; audioCtx.createMediaStreamSource(mic).connect(micAn); const mbuf = new Uint8Array(512);
 
   S.health = await fetch("api/health", { headers: { "x-device-token": config.deviceToken || "" } }).then((r) => r.json()).catch(() => ({}));
@@ -350,7 +370,7 @@ async function boot() {
       // In a conversation: 30 s of nobody talking to her with someone in front, 12 s once they've walked off. Chatter
       // elsewhere in the room doesn't count, only turns she actually heard and answered.
       const idle = Date.now() - S.voice.lastActivity, limit = S.voice.mode === "eavesdrop" ? 9000 : v?.main ? 30000 : 12000;
-      if (S.voice.mode === "talk" && S.voice.userTalking && v?.main) S.voice.lastActivity = Date.now();   // someone in front, mid-sentence
+      if (S.voice.mode === "talk" && S.voice.userTalking && v?.main && Date.now() - (S.voice.talkingSince || 0) < 20e3) S.voice.lastActivity = Date.now();   // someone in front, mid-sentence (but 20 s of nonstop "talking" is room noise)
       else if (idle > limit || Date.now() - S.voice.startedAt > 12 * 60e3) { log("hanging up:", v?.main ? "quiet" : "nobody in front"); S.voice.stop("quiet"); }
     }
     portrait.tick(now / 1000, dt);
@@ -382,7 +402,7 @@ $("painting").addEventListener("pointerup", (e) => {
   // Already listening for her name (or about to be): don't hang up and redial, just have her turn and talk.
   if (S.voice.mode === "eavesdrop") { S.tapPending = Date.now(); S.convoStart = Date.now(); S.convoReason = "tap"; }
   else if (!S.voice.open) converse("tap");
-  else { log("hanging up: tapped"); endWhenQuiet(); }   // tap while she's talking with you: hang up
+  else if (Date.now() - (S.lastTapEnd || 0) > 1500) { S.lastTapEnd = Date.now(); log("hanging up: tapped"); endWhenQuiet(); }   // tap while she's talking with you: hang up
 });
 $("dots").addEventListener("click", () => {
   S.muted = !S.muted; $("dots").classList.toggle("muted", S.muted);
